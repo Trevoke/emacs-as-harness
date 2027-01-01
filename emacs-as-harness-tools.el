@@ -2456,23 +2456,85 @@ what is there then."
                          (file-directory-p directory))
                collect (directory-file-name (file-truename directory)))))))
 
-; IO-154: Where the user's Extensions are kept, Format, Each field: guide, and the paragraph on the writer
+; IO-154: Where the user's Extensions are kept, Each field: guide and given
+; BR-17: User source state changes only by a change the user approved, Rule
+(defun emacs-as-harness--write-guide (text file)
+  "Write TEXT to FILE, whole or not at all"
+  (with-temp-buffer
+    (insert text)
+    (let ((coding-system-for-write 'utf-8-unix))
+      (emacs-as-harness--replace-file file))))
+
+; IO-154: Where the user's Extensions are kept, Each field: guide
+; BR-17: User source state changes only by a change the user approved, Rule
+(defun emacs-as-harness--guide-unstaged-p (root brought)
+  "Whether the index of ROOT holds no text of the guide but HEAD's or BROUGHT"
+  (or (eql 0 (car (emacs-as-harness--run-git root nil "diff" "--cached" "--quiet" "--" "AGENTS.md")))
+      (equal brought (cadr (emacs-as-harness--run-git root nil "cat-file" "blob" ":AGENTS.md")))))
+
+; IO-154: Where the user's Extensions are kept, Each field: guide and given
+; UC-113: Install the harness, Extension 1a
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; BR-17: User source state changes only by a change the user approved, Rule
+(defun emacs-as-harness--update-guide (root given)
+  "Where the guide in ROOT is the text in GIVEN, and the harness brings another,
+write that one to it, commit it alone, and write it to GIVEN"
+  ; IO-154: Where the user's Extensions are kept, Each field: guide
+  (ignore-errors
+    (let* ((guide (concat root "AGENTS.md"))
+           (old (and (not (file-symlink-p guide))
+                     (emacs-as-harness--file-text guide)))
+           (new (emacs-as-harness--file-text
+                 (concat emacs-as-harness--directory "extensions-guide.md")))
+           (done nil))
+      (when (and old
+                 (equal old (emacs-as-harness--file-text given))
+                 (not (equal old new))
+                 (emacs-as-harness--guide-unstaged-p root new))
+        (unwind-protect
+            (progn
+              (emacs-as-harness--write-guide new guide)
+              (emacs-as-harness--commit-path "AGENTS.md" "guide")
+              ; Git snapshots of a working tree, What says that a file's text is committed
+              (unless (equal (emacs-as-harness--git root nil "rev-parse" "HEAD:./AGENTS.md")
+                             (emacs-as-harness--git root nil "hash-object" "--" "AGENTS.md"))
+                (error "not committed"))
+              (let ((inhibit-quit t))
+                (emacs-as-harness--write-guide new given)
+                (setq done t)))
+          (unless done
+            (let ((inhibit-quit t))
+              (ignore-errors
+                ; BR-17: User source state changes only by a change the user approved, Rule
+                (when (equal new (emacs-as-harness--file-text guide))
+                  (emacs-as-harness--write-guide old guide)))
+              (ignore-errors
+                (emacs-as-harness--git root nil "reset" "-q" "--" "AGENTS.md")))))))))
+
+; IO-154: Where the user's Extensions are kept, Format, Each field: guide and given, and the paragraph on the writer
 ; UC-89: Have a model build an Extension, Main success scenario steps 1 and 2
+; UC-113: Install the harness, Extension 1a
 ; ADR-10: Let the harness, not a model's command, write to Git, Decision
 (defun emacs-as-harness--extensions-project ()
-  "Make the Project of the Extensions where there is none, and return its root"
+  "Make the Project of the Extensions where there is none, bring its guide up to
+date, and return its root"
   (let* ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/")))
-         (guide (concat root "AGENTS.md")))
+         (guide (concat root "AGENTS.md"))
+         (given (expand-file-name
+                 (concat emacs-as-harness--kept-directory "extensions-guide.md"))))
     (make-directory root t)
-    (unless (file-exists-p guide)
-      (with-temp-buffer
-        (insert-file-contents (concat emacs-as-harness--directory "extensions-guide.md"))
-        (write-region nil nil guide nil 'silent)))
+    ; IO-154: Where the user's Extensions are kept, Each field: guide and given
+    (unless (or (file-exists-p guide) (file-symlink-p guide))
+      (let ((text (emacs-as-harness--file-text
+                   (concat emacs-as-harness--directory "extensions-guide.md"))))
+        (emacs-as-harness--write-guide text given)
+        (emacs-as-harness--write-guide text guide)))
     ; Git snapshots of a working tree, What Git takes for a repository and its working tree
     (unless (emacs-as-harness--head root)
       (emacs-as-harness--git root nil "init" "-q" "--template=")
       (emacs-as-harness--git root nil "add" "-A")
       (emacs-as-harness--git root nil "commit" "-q" "--no-gpg-sign" "-m" "extensions"))
+    (emacs-as-harness--update-guide root given)
     root))
 
 ; IO-154: Where the user's Extensions are kept, the paragraph on the writer
@@ -2480,10 +2542,9 @@ what is there then."
 ; Git snapshots of a working tree, Committing one file of a repository that has other changes
 ; UI-134: The reply once an Extension is loaded, or not, case 18
 ; BR-17: User source state changes only by a change the user approved, Rule and Example 3
-(defun emacs-as-harness--commit-extension (name)
-  "Commit the kept file of the Extension NAME, and nothing else"
-  (let ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/")))
-        (path (concat name "/" name ".el")))
+(defun emacs-as-harness--commit-path (path message)
+  "Commit PATH of the Project of the Extensions with MESSAGE, and nothing else"
+  (let ((root (expand-file-name (concat emacs-as-harness--kept-directory "extensions/"))))
     ; UI-134: The reply once an Extension is loaded, or not, case 18
     (when-let* ((begun (emacs-as-harness--call-as-git
                         root nil (lambda () (car (vc-git--cmds-in-progress))))))
@@ -2491,7 +2552,13 @@ what is there then."
     (emacs-as-harness--git root nil "add" "--" path)
     ; Git snapshots of a working tree, Committing one file of a repository that has other changes
     (unless (string-empty-p (emacs-as-harness--git root nil "status" "--porcelain" "--" path))
-      (emacs-as-harness--git root nil "commit" "-q" "--no-gpg-sign" "-m" name "--" path))))
+      (emacs-as-harness--git root nil "commit" "-q" "--no-gpg-sign" "-m" message "--" path))))
+
+; IO-154: Where the user's Extensions are kept, the paragraph on the writer
+; BR-17: User source state changes only by a change the user approved, Rule and Example 3
+(defun emacs-as-harness--commit-extension (name)
+  "Commit the kept file of the Extension NAME, and nothing else"
+  (emacs-as-harness--commit-path (concat name "/" name ".el") name))
 
 ; BR-17: User source state changes only by a change the user approved, Rule
 ; IO-154: Where the user's Extensions are kept, the paragraph on the writer

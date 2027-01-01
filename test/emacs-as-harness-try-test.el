@@ -130,6 +130,226 @@ A response is what `try-test--calls' gives; where none is left, it answers \"don
       (run-at-time 0 nil answer (if calls nil "done") calls))
     #'ignore))
 
+(defun try-test--guide-git (commit staged &optional unseen)
+  "A stand-in for `emacs-as-harness--run-git', and the calls that write.
+COMMIT is what it does to a commit, STAGED the text the index has of the guide,
+where that is not what HEAD has, and UNSEEN is non-nil where Git commits nothing
+of the guide and says nothing of it."
+  (let ((wrote (list nil)))
+    (cons
+     (lambda (_root _environment &rest arguments)
+       (pcase (car arguments)
+         ("rev-parse" (list 0 (concat (make-string 40 ?a) "\n") ""))
+         ("diff" (list (if staged 1 0) "" ""))
+         ("cat-file" (list 0 staged ""))
+         ("hash-object" (list 0 (concat (make-string 40 (if unseen ?b ?a)) "\n") ""))
+         ("status" (list 0 (if unseen "" "M  AGENTS.md\n") ""))
+         (_ (setcar wrote (append (car wrote) (list arguments)))
+            (if (and commit (equal (car arguments) "commit"))
+                (funcall commit)
+              (list 0 "" "")))))
+     wrote)))
+
+(defun try-test--guide-file (file)
+  "What is at FILE: its text, or what keeps it from being one"
+  (cond ((file-symlink-p file) 'link)
+        ((file-directory-p file) 'folder)
+        ((not (file-exists-p file)) nil)
+        ((not (file-readable-p file)) 'unreadable)
+        (t (with-temp-buffer
+             (set-buffer-multibyte nil)
+             (insert-file-contents-literally file)
+             (decode-coding-string (buffer-string) 'utf-8-unix)))))
+
+(defun try-test--guide-put (file what)
+  "Make WHAT at FILE, as `try-test--guide-file' gives it"
+  (pcase what
+    ('nil nil)
+    ('folder (make-directory file t))
+    (`(link ,text)
+     (when text (try-test--guide-put (concat file "-target") text))
+     (make-symbolic-link (concat file "-target") file))
+    (`(unreadable ,text)
+     (try-test--guide-put file text)
+     (set-file-modes file 0))
+    (_ (let ((coding-system-for-write 'utf-8-unix))
+         (write-region what nil file nil 'silent)))))
+
+(cl-defun try-test--guide-case (&key guide given brought commit staged unseen again before)
+  "Open the Project of the Extensions over GUIDE and GIVEN, the harness bringing
+BROUGHT.  Give how it ended, the guide, `given', the calls of Git that write, and
+whether a file was written where it was already the text."
+  (let* ((home (file-name-as-directory (make-temp-file (expand-file-name "~/guide-") t)))
+         (emacs-as-harness--kept-directory (concat home "kept/"))
+         (emacs-as-harness--directory (concat home "harness/"))
+         (root (concat emacs-as-harness--kept-directory "extensions/"))
+         (guide-file (concat root "AGENTS.md"))
+         (given-file (concat emacs-as-harness--kept-directory "extensions-guide.md"))
+         (git (try-test--guide-git commit staged unseen))
+         (ended nil))
+    (unwind-protect
+        (progn
+          (make-directory root t)
+          (make-directory emacs-as-harness--directory t)
+          (try-test--guide-put (concat emacs-as-harness--directory "extensions-guide.md") brought)
+          (try-test--guide-put guide-file guide)
+          (try-test--guide-put given-file given)
+          (dolist (file (list guide-file given-file))
+            (when (and (file-regular-p file) (not (file-symlink-p file)) (file-readable-p file))
+              (set-file-times file 0)))
+          (when before (funcall before guide-file given-file))
+          (with-fake emacs-as-harness--call-as-git (lambda (&rest _) nil)
+            (with-fake emacs-as-harness--run-git (car git)
+              (setq ended (condition-case nil
+                              (if (equal (emacs-as-harness--extensions-project) root) 'root 'other)
+                            (quit 'quit)
+                            (error 'error)))
+              (when again
+                (setq commit nil)
+                (setcar (cdr git) nil)
+                (setq git (try-test--guide-git nil staged))
+                (with-fake emacs-as-harness--run-git (car git)
+                  (emacs-as-harness--extensions-project)))))
+          (list ended
+                (try-test--guide-file guide-file)
+                (try-test--guide-file given-file)
+                (cadr git)))
+      (when (file-exists-p guide-file) (ignore-errors (set-file-modes guide-file #o600)))
+      (when (file-exists-p given-file) (ignore-errors (set-file-modes given-file #o600)))
+      (delete-directory home t))))
+
+(defconst try-test--guide-commit
+  '(("add" "--" "AGENTS.md")
+    ("commit" "-q" "--no-gpg-sign" "-m" "guide" "--" "AGENTS.md"))
+  "The calls of Git that commit the guide alone")
+
+; IO-154: Where the user's Extensions are kept, Each field: guide and given
+; UC-113: Install the harness, Extension 1a
+; ADR-10: Let the harness, not a model's command, write to Git, Decision
+; BR-17: User source state changes only by a change the user approved, Rule
+(deftest emacs-as-harness-try-brings-a-guide-as-given-up-to-date ()
+  (let* ((old "the old guide, é\n")
+         (new "the new guide, é\n")
+         (undone (append try-test--guide-commit '(("reset" "-q" "--" "AGENTS.md"))))
+         (fails (lambda () (list 128 "" "fatal: no\n")))
+         (quits (lambda () (signal 'quit nil)))
+         (cases
+          `(("no guide" (:brought ,new) (root ,new ,new nil))
+            ("given, the same brought" (:guide ,old :given ,old :brought ,old) (root ,old ,old nil))
+            ("given, another brought" (:guide ,old :given ,old :brought ,new)
+             (root ,new ,new ,try-test--guide-commit))
+            ("changed by the user" (:guide "mine\n" :given ,old :brought ,new)
+             (root "mine\n" ,old nil))
+            ("changed in its line ends alone" (:guide "the old guide, é\r\n" :given ,old :brought ,new)
+             (root "the old guide, é\r\n" ,old nil))
+            ("changed by a mark of its coding alone" (:guide ,(concat "\ufeff" old) :given ,old :brought ,new)
+             (root ,(concat "\ufeff" old) ,old nil))
+            ("no given, the guide the old text" (:guide ,old :brought ,new) (root ,old nil nil))
+            ("no given, the guide the brought text" (:guide ,new :brought ,new) (root ,new nil nil))
+            ("Git commits nothing and says nothing" (:guide ,old :given ,old :brought ,new :unseen t)
+             (root ,old ,old (("add" "--" "AGENTS.md") ("reset" "-q" "--" "AGENTS.md"))))
+            ("the commit fails" (:guide ,old :given ,old :brought ,new :commit ,fails)
+             (root ,old ,old ,undone))
+            ("C-g ends the commit" (:guide ,old :given ,old :brought ,new :commit ,quits)
+             (quit ,old ,old ,undone))
+            ("the next time, after a failure" (:guide ,old :given ,old :brought ,new :commit ,fails :again t)
+             (root ,new ,new ,try-test--guide-commit))
+            ("the next time, after C-g" (:guide ,old :given ,old :brought ,new :commit ,quits :again t)
+             (quit ,new ,new ,try-test--guide-commit)))))
+    (assert-equal
+     nil
+     (cl-loop for (case arguments expected) in cases
+              for got = (apply #'try-test--guide-case arguments)
+              unless (equal expected got) collect (list case got))
+     "the guide is replaced only where it is as given, and committed alone")))
+
+; IO-154: Where the user's Extensions are kept, Each field: guide and given
+; UC-113: Install the harness, Minimal guarantee
+; BR-17: User source state changes only by a change the user approved, Rule
+(deftest emacs-as-harness-try-leaves-a-guide-it-cannot-tell-is-as-given ()
+  (let* ((old "the old guide\n")
+         (new "the new guide\n")
+         (cases
+          `(("the guide a link" (:guide (link ,old) :given ,old :brought ,new) (root link ,old nil))
+            ("the guide a link to nothing" (:guide (link nil) :given ,old :brought ,new) (root link ,old nil))
+            ("the guide a folder" (:guide folder :given ,old :brought ,new) (root folder ,old nil))
+            ("the guide unreadable" (:guide (unreadable ,old) :given ,old :brought ,new)
+             (root unreadable ,old nil))
+            ("given unreadable" (:guide ,old :given (unreadable ,old) :brought ,new)
+             (root ,old unreadable nil))
+            ("given a folder" (:guide ,old :given folder :brought ,new) (root ,old folder nil))
+            ("the harness's guide unreadable" (:guide ,old :given ,old :brought (unreadable ,new))
+             (root ,old ,old nil))
+            ("a text of the guide staged" (:guide ,old :given ,old :brought ,new :staged "mine\n")
+             (root ,old ,old nil))
+            ("the new text staged, as a broken try leaves it" (:guide ,old :given ,old :brought ,new :staged ,new)
+             (root ,new ,new ,try-test--guide-commit)))))
+    (assert-equal
+     nil
+     (cl-loop for (case arguments expected) in cases
+              for got = (apply #'try-test--guide-case arguments)
+              unless (equal expected got) collect (list case got))
+     "it is left alone")))
+
+; IO-154: Where the user's Extensions are kept, Each field: guide and given
+; BR-17: User source state changes only by a change the user approved, Rule
+(deftest emacs-as-harness-try-can-try-the-guide-again-however-a-try-is-broken-off ()
+  (let* ((old "the old guide\n")
+         (new "the new guide\n")
+         (undone (append try-test--guide-commit '(("reset" "-q" "--" "AGENTS.md"))))
+         (rename (symbol-function 'rename-file))
+         (edit (lambda (text)
+                 (lambda ()
+                   (write-region text nil (expand-file-name "AGENTS.md" default-directory) nil 'silent)
+                   (list 128 "" "fatal: no\n"))))
+         (got nil))
+    (dolist (case `(("given fails" "extensions-guide.md" nil file-error)
+                    ("C-g before given is written" "extensions-guide.md" nil quit)
+                    ("C-g once given is written" "extensions-guide.md" t quit)
+                    ("the guide fails" "AGENTS.md" nil file-error)
+                    ("C-g once the guide is written" "AGENTS.md" t quit)))
+      (pcase-let ((`(,name ,of ,done ,signal) case))
+        (let ((times 0))
+          (with-fake rename-file
+              (lambda (from to &rest rest)
+                (if (and (equal (file-name-nondirectory to) of) (= 1 (cl-incf times)))
+                    (if done
+                        (progn (apply rename from to rest)
+                               (setq quit-flag t))
+                      (signal signal (list "Renaming" to)))
+                  (apply rename from to rest)))
+            (push (list name (try-test--guide-case :guide old :given old :brought new)) got)))))
+    (assert-equal
+     `(("given fails" (root ,old ,old ,undone))
+       ("C-g before given is written" (quit ,old ,old ,undone))
+       ("C-g once given is written" (quit ,new ,new ,try-test--guide-commit))
+       ("the guide fails" (root ,old ,old (("reset" "-q" "--" "AGENTS.md"))))
+       ("C-g once the guide is written" (quit ,old ,old (("reset" "-q" "--" "AGENTS.md")))))
+     (nreverse got)
+     "both are the old text or both the new")
+    ; BR-17: User source state changes only by a change the user approved, Rule
+    (assert-equal
+     (list 'root "written meanwhile\n" old undone)
+     (let ((home-of-root nil))
+       (try-test--guide-case
+        :guide old :given old :brought new
+        :before (lambda (guide _given) (setq home-of-root (file-name-directory guide)))
+        :commit (lambda ()
+                  (write-region "written meanwhile\n" nil (concat home-of-root "AGENTS.md") nil 'silent)
+                  (list 128 "" "fatal: no\n"))))
+     "what another wrote meanwhile is left")
+    ; IO-154: Where the user's Extensions are kept, Each field: given
+    (dolist (of '("extensions-guide.md" "AGENTS.md"))
+      (let ((times 0))
+        (with-fake rename-file
+            (lambda (from to &rest rest)
+              (if (and (equal (file-name-nondirectory to) of) (= 1 (cl-incf times)))
+                  (signal 'file-error (list "Renaming" to))
+                (apply rename from to rest)))
+          (assert-equal (list 'error new new nil)
+                        (try-test--guide-case :brought new :again t)
+                        (concat "a first writing that fails is made whole the next time: " of)))))))
+
 (if (not (executable-find "bwrap"))
     (message "Skipped emacs-as-harness-try-test.el: bwrap is not on the PATH")
 

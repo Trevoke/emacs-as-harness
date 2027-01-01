@@ -816,6 +816,28 @@ nothing added to commit but untracked files present (use "git add" to track)
 - Where a folder of the repository is itself a repository without a commit, =git add -A= adds nothing at all: "does not have a commit checked out".
 - With no user.name and user.email, Git makes an address up from the user's and the machine's name, and fails only where it cannot: "unable to auto-detect email address". With =user.useConfigOnly= true it makes none up.
 
+A commit that fails leaves what =git add= staged. git 2.55.0, local run on 2027-01-01, in a throwaway repository whose AGENTS.md is committed as "old", by a user Git has no name for:
+
+#+begin_src sh
+echo new > AGENTS.md
+git add -- AGENTS.md && git commit -q --no-gpg-sign -m guide -- AGENTS.md
+echo old > AGENTS.md
+git status --porcelain
+git reset -q -- AGENTS.md; git status --porcelain; echo "status $?"
+#+end_src
+
+#+begin_example
+Author identity unknown
+[...]
+fatal: no email was given and auto-detection is disabled
+MM AGENTS.md
+status 0
+#+end_example
+
+- Writing the old text back to the file does not take the new one out of the index. =git reset -q -- PATH= gives the index what HEAD has for that path, and touches no other.
+- Where =.git/index.lock= is there, =git add= and =git reset= both fail with "Unable to create '.../index.lock': File exists", and =git add= has then staged nothing.
+- Where the file is marked assume-unchanged, =git add= stages nothing and =git status= names nothing, and both succeed: see "What says that a file's text is committed".
+
 * A file marked assume-unchanged or skip-worktree is left out of a tree
 Source: git 2.55.0, local runs on 2026-12-26, in throwaway repositories. =a= and =gone= are marked assume-unchanged; =d/x= is outside a sparse checkout, and so marked skip-worktree, but there. =a= and =d/x= are then changed and =gone= is deleted, with =sparse.expectFilesOutsideOfPatterns= set as a user may have it. =tree= writes a tree from a copy of the index, after the command it is given.
 
