@@ -1711,13 +1711,22 @@ Afterwards the reviews are killed."
 
 (defun review-test--asked-of-git (session-id tree)
   "What the calls of Git so far ask to remove, with TREE and SESSION-ID named."
-  (cl-loop for (_ . arguments) in (doubles-git-calls)
+  (cl-loop for (_ . call) in (doubles-git-calls)
+           for arguments = (doubles-git-bare call)
            when (member (seq-take arguments 2) '(("worktree" "remove") ("branch" "-D")))
            collect (mapcar (lambda (argument)
                              (string-replace
                               session-id "ID"
                               (string-replace (directory-file-name tree) "TREE" argument)))
                            arguments)))
+
+(defun review-test--also-lost (session-id)
+  "The lines of the review of SESSION-ID that say what is also lost."
+  (when-let* ((review (get-buffer (format "*review of %s*" session-id))))
+    (with-current-buffer review
+      (seq-filter (lambda (line) (string-prefix-p "Also lost" line))
+                  (split-string (buffer-substring-no-properties (point-min) (point-max))
+                                "\n")))))
 
 (defconst review-test--removed
   '(("worktree" "remove" "--force" "TREE")
@@ -1741,11 +1750,16 @@ Afterwards the reviews are killed."
            (list "nothing" nil nil)
            (list "one file changed" doubles-git-changed one)
            (list "two files changed"
-                 (cons `(("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z"
-                          ,(doubles-git-id "base") ,(doubles-git-id "present"))
-                         . "a.txt\0new.txt\0")
-                       doubles-git-changed)
-                 "This loses unmerged changes in 2 files. Remove it? ")
+                 (append
+                  (list (doubles-git-names-row '("base" "present") "a.txt" "new.txt")
+                        (car (funcall new "new.txt"))
+                        `(("diff-tree" ,(doubles-git-id "base") ,(doubles-git-id "present"))
+                          . ,(concat (doubles-git-entry "one" "two") "a.txt\0"
+                                     (doubles-git-entry nil "new") "new.txt\0")))
+                  doubles-git-changed)
+                 "This loses unmerged changes in 2 files. Remove it? "
+                 (lambda (tree)
+                   (write-region "n\n" nil (concat tree "new.txt") nil 'silent)))
            (list "one, and a file left out"
                  (append doubles-git-changed doubles-git-left-out)
                  "This loses unmerged changes in 1 file, and the files left out. Remove it? ")
@@ -1774,26 +1788,37 @@ Afterwards the reviews are killed."
            (list "a lock file" (funcall new ".#a.txt") nil
                  (lambda (tree)
                    (make-symbolic-link "u@h.invalid:1" (concat tree ".#a.txt"))))))
+         (also-lost
+          '(("a commit" "Also lost: commits on no other branch: Work")
+            ("a commit, and a file left out" "Also lost: commits on no other branch: Work")
+            ("a staged file" "Also lost: staged files: a.txt")))
          (given
           (mapcar
            (pcase-lambda (`(,case ,rows ,_ . ,more))
              (let ((given nil)
+                   (lines nil)
                    (emacs-as-harness--large-file emacs-as-harness--large-file))
                (review-test--on-double
                 rows
                 (lambda (id _ tree)
                   (when (car more)
                     (funcall (car more) tree))
-                  (setq given (append (cons case (review-test--remove id))
-                                      (list (review-test--asked-of-git id tree))))))
-               given))
+                  (setq given (append
+                               (cons case
+                                     (review-test--remove
+                                      id (lambda ()
+                                           (setq lines (review-test--also-lost id))
+                                           t)))
+                               (list (review-test--asked-of-git id tree))))))
+               (append given (list lines))))
            cases)))
     ; UI-133: The question before unmerged work is removed, its words and cases 1 to 9
     (assert-equal
      (mapcar (pcase-lambda (`(,case ,_ ,question . ,more))
                (list case '("Worktree removed.")
                      (and question (list (list question (not (memq 'no-review more)))))
-                     review-test--removed))
+                     review-test--removed
+                     (cdr (assoc case also-lost))))
              cases)
      given
      "asked where work would be lost, and then the Worktree and the branch are removed"))
@@ -1924,9 +1949,7 @@ Afterwards the reviews are killed."
          (left "This loses the files left out. Remove it? ")
          (now (lambda (&rest rows) (mapc #'doubles-git-answer (reverse rows))))
          (names (lambda (tree &rest files)
-                  `(("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z"
-                     ,(doubles-git-id "base") ,(doubles-git-id tree))
-                    . ,(mapconcat (lambda (name) (concat name "\0")) files ""))))
+                  (apply #'doubles-git-names-row (list "base" tree) files)))
          (ignored (lambda (tree text)
                     (dolist (name '("a" "b" "c" "d" "e" "f"))
                       (write-region text nil (concat tree name ".local") nil 'silent))))
@@ -1949,7 +1972,7 @@ Afterwards the reviews are killed."
            (list "a staged version changed" (list one one) doubles-git-staged #'ignore
                  (lambda (_)
                    (funcall now `(("diff-index")
-                                  . ,(concat (doubles--git-entry "one" "three") "a.txt\0")))))))
+                                  . ,(concat (doubles-git-entry "one" "three") "a.txt\0")))))))
          (given
           (mapcar
            (pcase-lambda (`(,case ,_ ,rows ,setup ,change))
@@ -1990,9 +2013,8 @@ Afterwards the reviews are killed."
                                                 '("mod" "mod/cache" "shut"))))
                           (delete-directory tree t))
                         ""))
-                  (("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z"
-                    ,(doubles-git-id "base") ,(doubles-git-id "present"))
-                   . "mod/cache/c.txt\0shut/s.txt\0"))
+                  ,(doubles-git-names-row '("base" "present")
+                                          "mod/cache/c.txt" "shut/s.txt"))
                 doubles-git-changed)))
     (review-test--on-double
      rows
@@ -2033,14 +2055,13 @@ Afterwards the reviews are killed."
                                      ("" ";")
                                      ("initializing\n" ", lock reason: initializing")))
       (review-test--on-double
-       (cons `(("worktree" "remove")
+       (list `(("worktree" "remove")
                . ,(lambda (_ arguments)
                     (if (< (seq-count (lambda (argument) (equal argument "--force")) arguments) 2)
                         (list 128 "" (format "fatal: %s%s\nuse 'remove -f -f' to override\n"
                                              refused words))
                       (delete-directory (car (last arguments)) t)
-                      "")))
-             nil)
+                      ""))))
        (lambda (id project tree)
          (write-region mark nil (concat project ".git/worktrees/project/locked")
                        nil 'silent)

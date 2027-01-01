@@ -407,7 +407,7 @@ connection carried another request too."
 
 ; Test doubles in Emacs Lisp, What our code offers to stand in for
 ; Test doubles in Emacs Lisp, What follows for our tests
-(defun doubles--git-bare (arguments)
+(defun doubles-git-bare (arguments)
   "ARGUMENTS of a call of Git without the settings by -c before the command"
   (while (equal (car arguments) "-c")
     (setq arguments (cddr arguments)))
@@ -416,7 +416,7 @@ connection carried another request too."
 (defun doubles--run-git (folder _ &rest arguments)
   "Stand in for `emacs-as-harness--run-git'."
   (push (cons folder arguments) doubles--git-calls)
-  (let* ((bare (doubles--git-bare arguments))
+  (let* ((bare (doubles-git-bare arguments))
          (row (seq-find (lambda (row)
                           (equal (car row) (seq-take bare (length (car row)))))
                         doubles--git-rows)))
@@ -469,13 +469,13 @@ the arguments that gives either."
 (defun doubles--git-short (name)
   (substring (doubles-git-id name) 0 7))
 
-(defun doubles--git-entry (old new &optional status)
+(defun doubles-git-entry (old new)
   "What Git says of a file whose blob was that of OLD and is that of NEW."
   (format ":%s 100644 %s %s %s\0"
           (if old "100644" "000000")
           (if old (doubles-git-id old) (make-string 40 ?0))
           (doubles-git-id new)
-          (or status (if old "M" "A"))))
+          (if old "M" "A")))
 
 (defun doubles--git-index (name)
   "What Git says of the index, in which the blob of a.txt is that of NAME."
@@ -540,15 +540,19 @@ the arguments that gives either."
                   (car (last arguments)) (doubles--git-short "base")))))
   "The answers of Git for a Worktree in which nothing was changed.")
 
+(defun doubles-git-names-row (trees &rest files)
+  "A row that answers with FILES which files differ, TREES naming what is compared."
+  `(("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z"
+     ,@(mapcar #'doubles-git-id trees))
+    . ,(mapconcat (lambda (file) (concat file "\0")) files "")))
+
 (defconst doubles-git-changed
   `((("write-tree") . ,(concat (doubles-git-id "present") "\n"))
-    (("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z"
-      ,(doubles-git-id "base") ,(doubles-git-id "present"))
-     . "a.txt\0")
+    ,(doubles-git-names-row '("base" "present") "a.txt")
     (("diff-tree" ,(doubles-git-id "base") ,(doubles-git-id "present"))
-     . ,(concat (doubles--git-entry "one" "two") "a.txt\0"))
+     . ,(concat (doubles-git-entry "one" "two") "a.txt\0"))
     (("diff-index" "--cached" "--ita-invisible-in-index" ,(doubles-git-id "present"))
-     . ,(concat (doubles--git-entry "two" "one") "a.txt\0"))
+     . ,(concat (doubles-git-entry "two" "one") "a.txt\0"))
     (("check-attr")
      . ,(lambda (_ arguments)
           (mapconcat (lambda (file) (concat file "\0filter\0unspecified\0"))
@@ -570,18 +574,14 @@ the arguments that gives either."
     (("rev-list" "--no-commit-header")
      . ,(concat (doubles-git-id "work") "\0t <t@t.invalid>\0Work\n"))
     (("diff-tree" "--no-commit-id")
-     . ,(concat (doubles--git-entry nil "w") "w.txt\0"))
-    (("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z"
-      ,(doubles-git-id "work"))
-     . "w.txt\0")
-    (("diff" "--no-renames" "--ignore-submodules=none" "--name-only" "-z"
-      ,(doubles-git-id "base") ,(doubles-git-id "work"))
-     . "w.txt\0"))
+     . ,(concat (doubles-git-entry nil "w") "w.txt\0"))
+    ,(doubles-git-names-row '("work") "w.txt")
+    ,(doubles-git-names-row '("base" "work") "w.txt"))
   "The answers of Git where a commit \"Work\" is on no branch.")
 
 (defconst doubles-git-staged
   `((("ls-files" "-s") . ,(doubles--git-index "two"))
-    (("diff-index") . ,(concat (doubles--git-entry "one" "two") "a.txt\0")))
+    (("diff-index") . ,(concat (doubles-git-entry "one" "two") "a.txt\0")))
   "The answers of Git where a.txt is staged as \"two\" and is \"one\" again.")
 
 ; Test doubles in Emacs Lisp, What follows for our tests

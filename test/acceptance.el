@@ -1296,6 +1296,21 @@ after CHANGE has been called with it."
                                      session-id (acceptance-removal-calls session-id)))))
     found))
 
+; Test doubles in Emacs Lisp, What follows for our tests
+(defun acceptance-assert-same-removal (state on-git on-the-double)
+  "Assert that ON-GIT and ON-THE-DOUBLE, a reply and then each call, are equal.
+Only the first of them that differs is shown, with STATE and its number."
+  (let ((number (cl-loop for number below (max (length on-git) (length on-the-double))
+                         unless (equal (nth number on-git) (nth number on-the-double))
+                         return number)))
+    (cl-flet ((shown (removal)
+                (let ((print-escape-newlines t))
+                  (string-replace "\0" "\\0" (prin1-to-string (and number (nth number removal)))))))
+      (assert-equal (shown on-git) (shown on-the-double)
+                    (format "%s, %s: the double answers as Git does"
+                            state
+                            (if (eql number 0) "the reply" (format "call %s" number)))))))
+
 ; AGENTS.md, How we test, "A few acceptance tests prove that the whole works on real systems."
 ; Test doubles in Emacs Lisp, What follows for our tests
 (deftest doubles-git-answers-as-git-does ()
@@ -1317,9 +1332,9 @@ after CHANGE has been called with it."
                      (acceptance-write tree "a.txt" "two\n")
                      (funcall git tree "add" "a.txt")
                      (acceptance-write tree "a.txt" "one\n")))))
-    (assert-equal (acceptance-removal-on-git change)
-                  (acceptance-removal-on-the-double rows)
-                  (concat state ": the double answers as Git does"))))
+    (acceptance-assert-same-removal state
+                                    (acceptance-removal-on-git change)
+                                    (acceptance-removal-on-the-double rows))))
 
 (defun acceptance-timed-git (git)
   "GIT, each commit it makes a second after the one before"
@@ -1380,7 +1395,6 @@ question, and the two lines under the first of the review."
                     (funcall commit file subject)
                     (funcall hold)
                     (funcall git tree "reset" "-q" "--hard" "HEAD~1"))))
-       ; Held by another ref, and not named
        (funcall drop "tagged.txt" "Tagged" (lambda () (funcall git tree "tag" "keep")))
        (funcall drop "branched.txt" "Branched" (lambda () (funcall git tree "branch" "keep-b")))
        (funcall drop "remote.txt" "Remote"
@@ -1393,7 +1407,6 @@ question, and the two lines under the first of the review."
        (funcall git tree "reset" "-q" "--hard" "HEAD~1")
        (acceptance-write tree "a.txt" "newer\n")
        (funcall git tree "stash" "-q")
-       ; Held by nothing
        (funcall drop "work.txt" "Work" #'ignore)
        (funcall git tree "checkout" "-q" "--detach")
        (funcall commit "detached.txt" "Detached")
@@ -1416,7 +1429,6 @@ question, and the two lines under the first of the review."
        (funcall commit "root.txt" "Root")
        (funcall git tree "checkout" "-q" "-f" own)
        (funcall git tree "branch" "-q" "-D" "alone")
-       ; Not named, and not lost
        (funcall git tree "rm" "-q" "d.txt")
        (funcall git tree "commit" "-q" "-m" "Delete")
        (funcall commit "d.txt" "d")
@@ -1427,7 +1439,6 @@ question, and the two lines under the first of the review."
        (funcall git tree "add" "-N" "intended.txt")
        (acceptance-write tree "s.txt" "two\n")
        (funcall git tree "add" "s.txt")
-       ; Staged, and named
        (acceptance-write tree "a.txt" "two\n")
        (funcall git tree "add" "a.txt")
        (acceptance-write tree "a.txt" "one\n")
@@ -1438,7 +1449,6 @@ question, and the two lines under the first of the review."
          (acceptance-write tree file "n\n")
          (funcall git tree "add" file)
          (delete-file (concat tree file)))
-       ; Marked, and counted
        (funcall git tree "update-index" "--assume-unchanged" "au.txt" "gone.txt")
        (acceptance-write tree "au.txt" "two\n")
        (delete-file (concat tree "gone.txt"))
@@ -1502,9 +1512,12 @@ question, and the two lines under the first of the review."
        (funcall commit "c.txt" "two\n" "Change")
        (funcall commit "c.txt" "one\n" "Back")
        (acceptance-write tree "c.txt" "three\n")
+       (funcall git tree "config" "sparse.expectFilesOutsideOfPatterns" "true")
+       (funcall git tree "update-index" "--skip-worktree" "x.txt")
+       (acceptance-write tree "x.txt" "four\n")
        (assert-equal
         '(("Worktree removed.")
-          ("This loses unmerged changes in 3 files. Remove it? ")
+          ("This loses unmerged changes in 4 files. Remove it? ")
           ("Also lost: commits on no other branch: Change, Add it, The files as they were"
            "Also lost: staged files: a.txt, d"))
         (acceptance-removed session-id)
