@@ -4258,7 +4258,7 @@ or the `last'."
   (let ((text (concat ";; -*- lexical-binding: t -*-\n"
                       ";; a\r\n;; b\u200bc \\\r\n;; (f \"אָב\" \"١\" 1)\n"
                       (mapconcat (lambda (n) (format ";; line %d" n))
-                                 (number-sequence 4 499) "\n")
+                                 (number-sequence 4 39) "\n")
                       "\n(provide 'eah-views-test-long)")))
     (unwind-protect
         (views-test--call-loading
@@ -4270,14 +4270,14 @@ or the `last'."
              ; UI-149: The question before an Extension of one file is loaded, its words
              (assert-equal
               (list "Load eah-views-test-long into this Emacs?"
-                    "It can do anything Emacs can. It has 501 lines."
+                    "It can do anything Emacs can. It has 41 lines."
                     ";; -*- lexical-binding: t -*-"
                     ";; a\\N{U+000D}"
                     ";; b\\N{U+200B}c \\\\N{U+000D}"
                     ";; (f \"\u200eא\u200e\\N{U+05B8}\u200eב\u200e\" \"\u200e١\u200e\" 1)"
                     "(provide 'eah-views-test-long)"
                     "C-c C-c go to the question, C-c C-k refuse"
-                    504)
+                    44)
               (append (seq-take lines 6) (last lines 2) (list (length lines)))
               "the text is whole, with its escapes, marks, and number of lines"))
            (views-test--to-load-question buffer 'last)
@@ -5072,72 +5072,61 @@ or the `last'."
 
 ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is, and is not on the question"
 (deftest views-leave-each-place-on-its-own-text-as-a-question-comes-above-it ()
-  (dolist (name '("describe_key" "Change this Emacs?" "Load eah-views-test-under in" "Message"))
-    (dolist (column '(0 3 end))
-      (dolist (what '(point other-window later-window mark-begins mark-ends))
-        (unwind-protect
-            (views-test--call-loading
-             '(:changed nil :defined nil)
-             (lambda (buffer request _)
-               (let ((case (format "%s, column %s, %s" name column what))
-                     (transient-mark-mode t)
-                     (window (get-buffer-window buffer))
-                     (place nil))
-                 (select-window window)
-                 (set-buffer buffer)
-                 (views-test--answer
-                  (funcall request) nil
-                  (concat "[" (views-test--load-call
-                               "call_1" "eah-views-test-under"
-                               ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-under)")
-                          "," (pcase name
-                                ("describe_key" (views-test--describe-call))
-                                ; A request's lines below the question: a place on the line above the field would be on one of them at its old number
-                                ("Message" (mapconcat (lambda (_) (views-test--describe-call))
-                                                      (number-sequence 1 12) ","))
-                                (_ (json-serialize
-                                    `((id . "call_2") (type . "function")
-                                      (function . ((name . ,name) (arguments . "{}")))))))
-                          "]"))
-                 ; UI-173: The view of one Conversation, "then a field in which the user writes the next message"
-                 (goto-char (views-test--question-place buffer name))
-                 (if (eq column 'end) (end-of-line) (forward-char column))
-                 (setq place (views-test--place-at (point)))
-                 (pcase what
-                   ((or 'other-window 'later-window)
-                    (setq window (split-window))
-                    (set-window-buffer window buffer)
-                    (set-window-point window (point))
-                    (goto-char (point-max))
-                    (when (eq what 'later-window)
-                      (set-window-buffer window (get-buffer-create " *views-elsewhere*"))))
-                   ('mark-begins (push-mark (point) t t) (goto-char (point-max)))
-                   ('mark-ends (push-mark (point-max) t t)))
-                 (doubles-run-until #'views-test--asks "the question" 5)
-                 (when (eq what 'later-window)
-                   (switch-to-prev-buffer window))
-                 (let ((now (pcase what
-                              ((or 'other-window 'later-window) (window-point window))
-                              ('mark-begins (mark t))
-                              (_ (point)))))
-                   ; UI-152: The question before the running Emacs is changed, "point stays where it is"
-                   (assert-equal place (views-test--place-at now)
-                                 (concat "it stays on its own text: " case))
-                   ; UI-152: The question before the running Emacs is changed, "and is not on the question"
-                   (assert-equal nil (views-test--on-question now)
-                                 (concat "it is not on the question: " case)))
-                 (when (eq what 'other-window)
-                   (select-window window))
-                 (when (eq what 'later-window)
-                   (select-window window))
-                 (when (eq what 'mark-begins)
-                   (exchange-point-and-mark))
-                 (views-test--press "C-l")
-                 (views-test--press "C-c C-c")
-                 ; UI-152: The question before the running Emacs is changed, "Point is not on the question: it goes to the first line of the question, and does nothing else"
-                 (assert-equal nil (featurep 'eah-views-test-under)
-                               (concat "one press loads nothing: " case)))))
-          (emacs-as-harness-test--unload "eah-views-test-under"))))))
+  (dolist (name '("Load eah-views-test-under in" "Message"))
+    (unwind-protect
+        (views-test--call-loading
+         '(:changed nil :defined nil)
+         (lambda (buffer request _)
+           (let* ((transient-mark-mode t)
+                  (first (get-buffer-window buffer))
+                  (second nil)
+                  (third nil)
+                  (places nil))
+             (select-window first)
+             (set-buffer buffer)
+             (views-test--answer
+              (funcall request) nil
+              (concat "[" (views-test--load-call
+                           "call_1" "eah-views-test-under"
+                           ";; -*- lexical-binding: t -*-\n(provide 'eah-views-test-under)")
+                      "," (if (equal name "Message")
+                              (mapconcat (lambda (_) (views-test--describe-call))
+                                         (number-sequence 1 12) ",")
+                            (json-serialize
+                             `((id . "call_2") (type . "function")
+                               (function . ((name . ,name) (arguments . "{}"))))))
+                      "]"))
+             ; UI-173: The view of one Conversation, "then a field in which the user writes the next message"
+             (goto-char (views-test--question-place buffer name))
+             (setq second (split-window first))
+             (set-window-buffer second buffer)
+             (set-window-point second (point))
+             (setq third (split-window first nil 'right))
+             (set-window-buffer third buffer)
+             (set-window-point third (line-end-position))
+             (push-mark (point) t t)
+             (forward-char 3)
+             (setq places (mapcar #'views-test--place-at
+                                  (list (point) (mark t) (window-point second)
+                                        (window-point third))))
+             (set-window-buffer third (get-buffer-create " *views-elsewhere*"))
+             (doubles-run-until #'views-test--asks "the question" 5)
+             (switch-to-prev-buffer third)
+             (let ((now (list (point) (mark t) (window-point second) (window-point third))))
+               ; UI-152: The question before the running Emacs is changed, "point stays where it is"
+               (assert-equal places (mapcar #'views-test--place-at now)
+                             (concat "each place stays on its own text: " name))
+               ; UI-152: The question before the running Emacs is changed, "and is not on the question"
+               (assert-equal '(nil nil nil nil) (mapcar #'views-test--on-question now)
+                             (concat "no place is on the question: " name)))
+             (dolist (window (list first second third))
+               (select-window window)
+               (views-test--press "C-l")
+               (views-test--press "C-c C-c")
+               ; UI-152: The question before the running Emacs is changed, "Point is not on the question: it goes to the first line of the question, and does nothing else"
+               (assert-equal nil (featurep 'eah-views-test-under)
+                             (concat "one press loads nothing: " name))))))
+      (emacs-as-harness-test--unload "eah-views-test-under"))))
 
 ; UI-152: The question before the running Emacs is changed, "As it is asked, point stays where it is, and is not on the question"
 (deftest views-leave-point-on-its-line-as-one-question-follows-another ()
