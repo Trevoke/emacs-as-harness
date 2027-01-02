@@ -98,3 +98,4 @@ Its double, measures, texts, and breaks hold.
 ## Seen on the way
 
 - For task 23, provider.el: `raw-api-request-asks-nothing-about-insecure-connection` and `raw-api-request-leaves-slow-connection-alone` failed once on 2027-01-02, "cannot reach https://localhost:…", with `elk integrations` beside `elk test-4x`; they passed in the two runs after. Why is not known; load is a guess.
+- The record keeper on those two, 2027-01-02: ignore the model's server, we do not control it; "be conservative in what you send out and be liberal in what you accept". So nobody looks for why they failed. Task 23 keeps to that: tests of what we send are exact; tests of what comes back show that we take what servers differ in, and none holds a server to one behaviour. Where the two fail again, they are made simpler or listed to go.
