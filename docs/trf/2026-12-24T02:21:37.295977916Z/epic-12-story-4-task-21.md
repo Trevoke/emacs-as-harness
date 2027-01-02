@@ -127,3 +127,12 @@ Two more fail nothing, before or after, and this task adds no test for them: the
 
 - No test goes altogether. One case does: a repository with none of A's peculiarities is no longer a case of its own; B to F each use one.
 - No everyday test runs a real command any more. A task that changes what a Confined command can see is to run `elk integrations`.
+
+## From the review of 7d5f380
+
+To be done with step 5:
+
+- writing-tests.org, the table of the doubles: take out `(signal NUMBER)`; a command killed inside bubblewrap is `(exit 137)`; nothing may follow `hold` or `(exit CODE)`; `doubles-try-row` has the key `:text`.
+- test/integrations/separate-emacs.el, `separate-emacs-elsewhere`: its error tells the exit status.
+- `try-test--descendants` and `try-test--running-p`: they go, where the move of the command tests leaves nobody who uses them.
+- That bubblewrap itself is ended by a signal is not shown on the double, and no test is added for it.
