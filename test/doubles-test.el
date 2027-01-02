@@ -842,6 +842,22 @@ gives all it was told so far: each read, and each status, exit status, and event
            "each is told as the block ends, caught or not"))
       (delete-directory folder t))))
 
+; BR-93: The model is told the names of the open Buffers with each message, Rule
+(deftest doubles-leave-no-buffer ()
+  (let ((names '("doubles-test" "emacs-as-harness-command")))
+    (dolist (name names)
+      (when (get-buffer name)
+        (kill-buffer name)))
+    (doubles-with-programs '(("make"))
+      (doubles-with-connections
+        (make-network-process :name "doubles-test" :host "127.0.0.1" :service 1)
+        (pcase-let ((`(,process . ,_)
+                     (doubles-test--start "emacs-as-harness-command"
+                                          (doubles-test--command "make"))))
+          (process-send-eof process)
+          (doubles-advance 0))))
+    (assert-equal nil (seq-filter #'get-buffer names) "no Buffer is left")))
+
 ; Test doubles in Emacs Lisp, The doubles, tried on the suite
 (deftest doubles-start-a-program-of-another-name-for-real ()
   (doubles-with-programs nil

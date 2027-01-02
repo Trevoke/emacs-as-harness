@@ -217,7 +217,7 @@ is given: a name that is not found tells it nothing."
                 (and (plist-get args :tls-parameters) t))
       (doubles--fault "doubles: a connection to %s with%s TLS parameters" doubles-address
                       (if (plist-get args :tls-parameters) "" "out")))
-    (let ((process (make-pipe-process :name (plist-get args :name) :noquery t)))
+    (let ((process (make-pipe-process :name (plist-get args :name) :buffer nil :noquery t)))
       (set-process-plist process (append (list 'doubles (list :status 'connect))
                                          (plist-get args :plist)))
       (process-put process 'doubles-coding (plist-get args :coding))
@@ -622,6 +622,13 @@ holds it, and \"main\" elsewhere."
     (("ls-files" "-s") . ,(doubles--git-index "one"))
     (("ls-files" "-o" "--exclude-standard" "-z") . "")
     (("ls-files" "-o" "-i" "--exclude-standard" "-z") . "")
+    ; IO-95: What a Confined command can see, Each field: repository
+    (("rev-parse" "--path-format=absolute" "--git-common-dir")
+     . ,(lambda (folder _)
+          (concat (expand-file-name "../.." (doubles--git-dir folder)) "\n")))
+    (("count-objects" "-v")
+     . "count: 0\nsize: 0\nin-pack: 0\npacks: 0\nsize-pack: 0\nprune-packable: 0\ngarbage: 0\nsize-garbage: 0\n")
+    (("config" "-f") . "")
     (("config" "--list")
      . ,(concat "core.repositoryformatversion\n0\0core.filemode\ntrue\0core.bare\nfalse\0"
                 "core.logallrefupdates\ntrue\0core.fsmonitor\nfalse\0core.hookspath\n/dev/null\0"
@@ -1087,7 +1094,7 @@ Fault where bwrap would refuse an option, or a path to bind."
              (row (assoc run doubles--program-rows)))
           (unless row
             (doubles--fault "doubles: no row answers the program %S" run))
-          (let ((process (make-pipe-process :name name :noquery t :coding 'binary)))
+          (let ((process (make-pipe-process :name name :buffer nil :noquery t :coding 'binary)))
             (set-process-filter process (plist-get arguments :filter))
             (set-process-sentinel process (plist-get arguments :sentinel))
             (process-put process 'doubles-program

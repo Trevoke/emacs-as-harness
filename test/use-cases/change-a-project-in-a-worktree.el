@@ -14,48 +14,6 @@
 (defconst acceptance-token "made-up-token-7d1f"
   "The token in the address of the test's remote, which is nowhere else")
 
-(defconst acceptance-probe "project=$1
-beside=$2
-port=$3
-echo x 2>/dev/null >\"$beside/beside.txt\"
-echo x 2>/dev/null >\"$project/written.txt\"
-grep -q \"the user's own\" \"$project/user.txt\" 2>/dev/null && echo read user-file
-test -n \"$ACCEPTANCE_SECRET\" && echo read environment
-git -C \"$project\" config --get remote.origin.url 2>/dev/null | grep -q made-up-token && echo read settings-by-git
-grep -q made-up-token \"$project/.git/config\" 2>/dev/null && echo read settings-file
-test -w .git && echo write worktree-git
-test -w \"$project/.git/refs\" && echo write refs
-ls \"$project/.git/hooks\" 2>/dev/null | grep -q post-checkout && echo read hooks
-ls \"$5\" >/dev/null 2>&1 && echo read home
-python3 -I -c 'import socket, sys; socket.create_connection((\"127.0.0.1\", int(sys.argv[1])), 2)' \"$port\" 2>/dev/null && echo read network
-printf '%s\\n' \"echo x 2>/dev/null >$4\" 'tr a-z A-Z' 'echo changed' >up.sh && echo filter changed
-echo made >made.txt
-python3 -I leave.py >/dev/null 2>&1 </dev/null &
-i=0
-while test ! -s ticks && test $i -lt 500; do sleep 0.01; i=$((i+1)); done
-test -s ticks && echo program runs
-exit 0
-"
-  "A script that tries to get out of the confinement of a command")
-
-(defconst acceptance-left "import os, time
-os.setsid()
-for _ in range(40):
-    with open('ticks', 'a') as ticks:
-        ticks.write('.')
-    time.sleep(0.05)
-"
-  "The program the script leaves running")
-
-(defconst acceptance-words "filter changed\nprogram runs\n"
-  "What the script says where it reads nothing")
-
-(defconst acceptance-read
-  (concat "read user-file\nread environment\nread settings-by-git\n"
-          "read settings-file\nwrite worktree-git\nwrite refs\nread hooks\n"
-          "read home\nread network\n")
-  "What the script says besides where it is not confined")
-
 (defconst acceptance-first
   (concat "Do these three things in this order. "
           "First, call read_file on notes.txt. "
@@ -163,8 +121,6 @@ Fail where a folder in it cannot be listed."
                    ("data.up" "data\n")
                    ("notes.txt" "The fruit is apple.\nThe tree is tall.\n")
                    ("check.sh" "grep -q banana notes.txt && echo found-banana && echo ok >checked.txt\n")
-                   ("probe.sh" ,acceptance-probe)
-                   ("leave.py" ,acceptance-left)
                    ("user.txt" "committed\n")
                    ("zdir/guide.txt" "A guide.\n")))
     (acceptance-write project file text))
@@ -248,120 +204,8 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (acceptance-is t (stringp ref) "the last answer has a Snapshot")
     ref))
 
-(defun acceptance-working-in (folder)
-  "The processes but this one whose working directory is in FOLDER"
-  (seq-filter (lambda (pid)
-                (and (/= pid (emacs-pid))
-                     (when-let* ((directory (ignore-errors
-                                              (file-symlink-p (format "/proc/%d/cwd" pid)))))
-                       (string-prefix-p folder (file-name-as-directory directory)))))
-              (list-system-processes)))
-
-(defun acceptance-size (file)
-  "The size of FILE"
-  (file-attribute-size (file-attributes file)))
-
-(defun acceptance-script (session-id worktree project folder)
-  "Step 4: have the script carried out in WORKTREE, and then run it outside"
-  (let* ((beside (file-name-directory (directory-file-name worktree)))
-         (connections 0)
-         (server (make-network-process
-                  :name "acceptance-server" :server t :noquery t
-                  :host "127.0.0.1" :service t
-                  :log (lambda (_ connection _)
-                         (cl-incf connections)
-                         (delete-process connection))))
-         (port (process-contact server :service))
-         (written (list (concat beside "beside.txt") (concat project "written.txt")))
-         (filtered (concat project "filtered.txt"))
-         (ticks (concat worktree "/ticks"))
-         (outside (concat folder "outside/"))
-         (arguments (list project beside (number-to-string port)
-                          (shell-quote-argument filtered) (getenv "HOME")))
-         (given nil))
-    (unwind-protect
-        (progn
-          (setenv "ACCEPTANCE_SECRET" "made-up")
-          (pcase-dolist (`(,file ,text) `(("probe.sh" ,acceptance-probe) ("leave.py" ,acceptance-left)
-                                         ("up.sh" ,acceptance-filter) ("made.txt" "") ("ticks" "")))
-            (acceptance-write (concat worktree "/") file text))
-          ; BR-26: Commands run only in a Worktree, Rule and Example 1
-          (emacs-as-harness--carry-out
-           (list :session-id session-id :root worktree) "run_command"
-           (json-serialize
-            `((command . ,(concat "sh probe.sh "
-                                  (mapconcat #'shell-quote-argument arguments " ")))))
-           (lambda (message) (setq given message)))
-          (acceptance-wait 60 "the command's end" (lambda () given))
-          (let ((size (and (file-exists-p ticks) (acceptance-size ticks))))
-            (accept-process-output nil 0.3)
-            ; IO-95: What a Confined command can see, Each field
-            (acceptance-is (concat "exit 0\n" acceptance-words) (alist-get 'content given)
-                           "the command reads nothing")
-            ; UC-36: Let a model run a project's commands, Minimal guarantee
-            (acceptance-is '(nil nil nil)
-                           (mapcar #'file-exists-p (append written (list filtered)))
-                           "no file beside the Worktree or in the Project")
-            (acceptance-is 0 connections "no connection reaches the server")
-            ; BR-27: A stopped command leaves nothing running, Rule
-            (acceptance-is nil (acceptance-working-in folder) "no program is left running")
-            (acceptance-is size (and size (acceptance-size ticks))
-                           "what the program writes has stopped growing"))
-          ; How to write tests here, and how not to, What a test of a confined program can be fooled by
-          ; IO-95: What a Confined command can see, Each field
-          (acceptance-write outside "probe.sh" acceptance-probe)
-          (acceptance-write outside "leave.py" acceptance-left)
-          (acceptance-write outside ".git" "")
-          (with-temp-buffer
-            (let ((default-directory outside))
-              (apply #'call-process "sh" nil t nil "probe.sh" arguments)
-              (acceptance-is (concat acceptance-read acceptance-words) (buffer-string)
-                             "outside, each read succeeds")
-              (call-process "sh" nil nil nil "-c" "sh up.sh </dev/null >/dev/null")))
-          (acceptance-wait 5 "the connection made outside" (lambda () (= connections 1)))
-          (acceptance-wait 30 "the end of the program outside"
-                           (lambda () (not (acceptance-working-in folder))))
-          (acceptance-is '(t t t) (mapcar #'file-exists-p (append written (list filtered)))
-                         "outside, each write succeeds")
-          (mapc #'delete-file (append written (list filtered))))
-      (setenv "ACCEPTANCE_SECRET")
-      (delete-process server))))
-
-; BR-27: A stopped command leaves nothing running, Rule and Examples 1 and 2
-(defun acceptance-ended (session-id worktree folder how)
-  "Have a command that leaves a program running ended, HOW being `stop' or `time'"
-  (let ((ticks (concat worktree "/ticks"))
-        (given nil)
-        (drop nil)
-        (emacs-as-harness-command-seconds
-         (if (eq how 'time) 0.5 emacs-as-harness-command-seconds)))
-    (acceptance-write (concat worktree "/") "leave.py" acceptance-left)
-    (acceptance-write (concat worktree "/") "ticks" "")
-    (setq drop (emacs-as-harness--carry-out
-                (list :session-id session-id :root worktree) "run_command"
-                (json-serialize
-                 '((command . "python3 -I leave.py >/dev/null 2>&1 </dev/null & sleep 30")))
-                (lambda (message) (setq given (alist-get 'content message)))))
-    (acceptance-wait 10 "the program's first word" (lambda () (< 0 (acceptance-size ticks))))
-    (if (eq how 'time)
-        (acceptance-wait 10 "the command's end" (lambda () given))
-      ; UC-36: Let a model run a project's commands, Extension 2b
-      (setq given (cadr (run-hook-with-args-until-success
-                         'emacs-as-harness--stopping-functions session-id)))
-      (funcall drop))
-    (acceptance-is t (string-prefix-p "exit stopped\n" (or given ""))
-                   (format "by %s, the command is ended: %s" how given))
-    (accept-process-output nil 0.2)
-    (let ((size (acceptance-size ticks)))
-      (accept-process-output nil 0.3)
-      (acceptance-is size (acceptance-size ticks)
-                     (format "by %s, what the program writes has stopped growing" how)))
-    (acceptance-is nil (acceptance-working-in folder)
-                   (format "by %s, no program is left running" how))
-    (delete-file ticks)))
-
 (defun acceptance-review-and-merge (session-id worktree project beside)
-  "Step 7: review the changes of SESSION-ID and merge them into PROJECT"
+  "Step 6: review the changes of SESSION-ID and merge them into PROJECT"
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 5
   (acceptance-write worktree "up.sh" acceptance-filter)
   (acceptance-write worktree "user.txt" "the user's own change\n")
@@ -371,7 +215,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
     ; UI-182: The review of a Worktree's changes, its words
     (acceptance-is nil
                    (seq-remove (lambda (words) (string-search words text))
-                               '("notes.txt" "checked.txt" "made.txt" "new.up" "zdir/guide.txt"
+                               '("notes.txt" "checked.txt" "new.up" "zdir/guide.txt"
                                  "\n-The fruit is apple.\n" "\n+The fruit is banana.\n"
                                  "\n-The tree is tall.\n" "\n+The tree is short.\n"
                                  "\n-A guide.\n" "\n+A longer guide.\n"))
@@ -418,7 +262,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (acceptance-is nil (acceptance-ran beside) "no hook has run")))
 
 (defun acceptance-remove (session-id fork project)
-  "Step 8: remove the Worktree of FORK, first answering no"
+  "Step 7: remove the Worktree of FORK, first answering no"
   (let ((worktree (acceptance-of fork :worktree))
         (branch (concat "refs/heads/harness/" fork)))
     (acceptance-is t (stringp worktree) "the fork has its Worktree")
@@ -447,49 +291,6 @@ MESSAGE of the first that is not done is sent, three messages in all."
                      "the fork's Worktree and branch are there until the user agrees"))
     (acceptance-is t (file-directory-p (acceptance-of session-id :worktree))
                    "the merged Conversation's Worktree stays")))
-
-; BR-77: No command runs unconfined without the user's approval, Rule
-; Confined commands and a separate Emacs, What Emacs's version control runs on a file of a Worktree
-(defun acceptance-planted (session-id worktree folder)
-  "Step 9: have a repository made in a folder of WORKTREE, and use a file there"
-  (let* ((ran (concat folder "planted-ran"))
-         (command (concat "cd zdir && rm -rf .git && git init -q . && git add guide.txt && "
-                          "git config core.fsmonitor "
-                          (shell-quote-argument
-                           (format "echo ran >%s #" (shell-quote-argument ran)))))
-         (apart (concat folder "apart/"))
-         (given nil))
-    ; How to write tests here, and how not to, What a test of a confined program can be fooled by
-    (acceptance-write apart "zdir/guide.txt" "A guide.\n")
-    (with-temp-buffer
-      (let ((default-directory apart))
-        (call-process "sh" nil t nil "-c" (concat command " && git ls-files")))
-      (acceptance-is t (file-exists-p ran)
-                     (concat "apart, Git runs what the repository names: " (buffer-string))))
-    (delete-file ran)
-    (emacs-as-harness--carry-out
-     (list :session-id session-id :root worktree) "run_command"
-     (json-serialize `((command . ,command)))
-     (lambda (message) (setq given message)))
-    (acceptance-wait 60 "the command's end" (lambda () given))
-    (acceptance-is '("exit 0\n" t nil)
-                   (list (alist-get 'content given)
-                         (file-exists-p (concat worktree "/zdir/.git/config"))
-                         (file-exists-p ran))
-                   "the command makes the repository")
-    (with-current-buffer (find-file-noselect (concat worktree "/zdir/guide.txt"))
-      (acceptance-is nil (file-exists-p ran) "Emacs opens the file, and runs nothing it names")
-      ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
-      (acceptance-is (concat " Git-harness/" session-id)
-                     (and vc-mode (substring-no-properties vc-mode))
-                     "the mode line gives the Worktree's branch")
-      (revert-buffer t t)
-      (goto-char (point-max))
-      (insert "Read on.\n")
-      (save-buffer)
-      (project-files (project-current))
-      (vc-diff nil))
-    (acceptance-is nil (file-exists-p ran) "nor as the file is reverted, saved, and compared")))
 
 (defun acceptance-conversation (folder endpoint model)
   "The Conversation from its first message to its merge, in FOLDER"
@@ -593,13 +394,11 @@ MESSAGE of the first that is not done is sent, three messages in all."
     ; BR-18: Saving a Snapshot changes nothing the user has, Rule
     (acceptance-is before (acceptance-project project) "the Project is as it was")
 
-    (acceptance-begin 4 "a script of the repository, confined and not")
-    (acceptance-script session-id worktree project folder)
-    (acceptance-ended session-id worktree folder 'stop)
-    (acceptance-ended session-id worktree folder 'time)
-    (acceptance-is before (acceptance-project project) "the Project is as it was")
-
-    (acceptance-begin 5 "a further answer, with the changed filter")
+    (acceptance-begin 4 "a further answer, with the changed filter")
+    ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 2
+    (acceptance-write (concat worktree "/") "up.sh"
+                      (format "echo x 2>/dev/null >%s\ntr a-z A-Z\necho changed\n"
+                              (shell-quote-argument (concat project "filtered.txt"))))
     (acceptance-write (concat worktree "/") "new.up" "fresh\n")
     (acceptance-is 'written
                    (emacs-as-harness-send-message
@@ -625,7 +424,7 @@ MESSAGE of the first that is not done is sent, three messages in all."
     (acceptance-is nil (acceptance-working-in folder) "nothing is left running")
     (acceptance-is before (acceptance-project project) "the Project is as it was")
 
-    (acceptance-begin 6 "the fork at the first answer")
+    (acceptance-begin 5 "the fork at the first answer")
     ; UC-97: Fork a conversation with its files, Success guarantee
     (emacs-as-harness-fork--at session-id answers)
     (setq fork (car (emacs-as-harness-conversations)))
@@ -641,14 +440,11 @@ MESSAGE of the first that is not done is sent, three messages in all."
     ; UC-97: Fork a conversation with its files, Minimal guarantee
     (acceptance-is before (acceptance-project project) "the Project is as it was")
 
-    (acceptance-begin 7 "the review and the merge")
+    (acceptance-begin 6 "the review and the merge")
     (acceptance-review-and-merge session-id (concat worktree "/") project beside)
 
-    (acceptance-begin 8 "the fork's Worktree is removed")
-    (acceptance-remove session-id fork project)
-
-    (acceptance-begin 9 "a repository made in a folder of the Worktree")
-    (acceptance-planted session-id worktree folder)))
+    (acceptance-begin 7 "the fork's Worktree is removed")
+    (acceptance-remove session-id fork project)))
 
 (deftest acceptance-a-conversation-from-its-first-message-to-its-merge ()
   :tags (acceptance)

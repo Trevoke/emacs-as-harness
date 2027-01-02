@@ -149,4 +149,34 @@ FUNCTION with the test's Git, the session_id, the Project, and the Worktree."
              (mapc #'emacs-as-harness--stop
                    (mapcar #'cdr emacs-as-harness--conversations)))))))))
 
+(defun acceptance-working-in (folder)
+  "The processes but this one whose working directory is in FOLDER"
+  (seq-filter (lambda (pid)
+                (and (/= pid (emacs-pid))
+                     (when-let* ((directory (ignore-errors
+                                              (file-symlink-p (format "/proc/%d/cwd" pid)))))
+                       (string-prefix-p folder (file-name-as-directory directory)))))
+              (list-system-processes)))
+
+(defun acceptance-recording (function)
+  "Call FUNCTION with one that gives all that confined programs have printed so
+far.  Give what FUNCTION gave, each status, exit status, and event a sentinel of
+theirs was given, and all that was printed, as bytes."
+  (let ((start (symbol-function 'emacs-as-harness--start-confined))
+        (printed nil)
+        (ends nil))
+    (cl-letf (((symbol-function 'emacs-as-harness--start-confined)
+               (lambda (name program arguments filter sentinel)
+                 (funcall start name program arguments
+                          (lambda (process bytes)
+                            (push bytes printed)
+                            (funcall filter process bytes))
+                          (lambda (process event)
+                            (push (list (process-status process) (process-exit-status process)
+                                        event)
+                                  ends)
+                            (funcall sentinel process event))))))
+      (let ((given (funcall function (lambda () (apply #'concat (reverse printed))))))
+        (list given (nreverse ends) (apply #'concat (nreverse printed)))))))
+
 (provide 'real-systems)

@@ -3,6 +3,7 @@
 (require 'e-unit)
 (e-unit-initialize)
 (require 'test-home)
+(require 'doubles)
 (require 'emacs-as-harness)
 (require 'emacs-as-harness-views)
 
@@ -33,11 +34,6 @@ Return what gives its Tool message."
      (lambda (message) (setq given message)))
     (lambda () given)))
 
-(defun command-test--start (session-id root command)
-  "Request COMMAND for SESSION-ID and ROOT; return what gives its Tool message."
-  (command-test--request session-id root "run_command"
-                         (emacs-as-harness--json (list :command command))))
-
 (defun command-test--error (session-id root operation arguments)
   "The error words OPERATION with ARGUMENTS gives for SESSION-ID and ROOT.
 Where it gives none, the whole message."
@@ -53,12 +49,6 @@ Where it gives none, the whole message."
   (cond ((stringp message) (gethash "content" (json-parse-string message)))
         ((cdr (assq 'content message)))
         (t message)))
-
-(defun command-test--run (session-id root command)
-  "The content that COMMAND gives, requested for SESSION-ID and ROOT."
-  (let ((given (command-test--start session-id root command)))
-    (worktree-test--wait given)
-    (command-test--content (funcall given))))
 
 (defun command-test--call-of (id command)
   "A Tool call ID that asks for COMMAND."
@@ -78,13 +68,6 @@ Where it gives none, the whole message."
   (let ((default-directory directory))
     (call-process "sh" nil nil nil "-c" command)))
 
-(defun command-test--converse (command root)
-  "Start a Conversation in ROOT with COMMAND, and return its session_id."
-  (cl-letf (((symbol-function 'read-string) (lambda (&rest _) "Run it")))
-    (with-temp-buffer
-      (setq default-directory root)
-      (call-interactively command))))
-
 (defun command-test--review (session-id)
   "The first line of the review of SESSION-ID, or why there is none."
   (let ((buffers (buffer-list)))
@@ -98,6 +81,314 @@ Where it gives none, the whole message."
             (error (error-message-string failure))))
       (dolist (buffer (seq-difference (buffer-list) buffers))
         (kill-buffer buffer)))))
+
+(defun command-test--said (session-id tree command)
+  "The content or the error COMMAND gives in TREE, a Worktree of SESSION-ID"
+  (let ((given nil))
+    (emacs-as-harness--carry-out
+     (list :session-id session-id :root (directory-file-name tree)) "run_command"
+     (emacs-as-harness--json (list :command command))
+     (lambda (message) (setq given message)))
+    (doubles-run-until (lambda () given) command)
+    (if (stringp given)
+        (let ((said (json-parse-string given)))
+          (or (gethash "content" said) (gethash "message" said)))
+      (or (cdr (assq 'content given)) (cdr (assq 'message given))))))
+
+(defun command-test--options (options)
+  "The binds and the variables of OPTIONS of bwrap: (BINDS . VARIABLES)"
+  (let ((binds nil)
+        (variables nil))
+    (while options
+      (pcase (car options)
+        ((or "--bind" "--ro-bind") (push (seq-take options 3) binds))
+        ("--setenv" (push (seq-take (cdr options) 2) variables)))
+      (setq options (nthcdr (1+ (cdr (assoc (car options) doubles--options))) options)))
+    (cons (nreverse binds) (nreverse variables))))
+
+; IO-104: Arguments and results of run_command, Format and Each field: status, output, and error, and the paragraph on the writer
+; BR-44: A Tool's operation ends once, and in time, Rule
+; BR-77: No command runs unconfined without the user's approval, Example 2
+; UC-36: Let a model run a project's commands, Extension 2a
+(deftest emacs-as-harness-command-gives-its-status-and-output ()
+  (doubles-call-with-worktree
+   nil
+   (lambda (session-id _ tree)
+     (let* (; How to write tests here, and how not to, Fewer tests, by less code
+            (emacs-as-harness-provider-seconds 1)
+            (emacs-as-harness-command-seconds 5)
+            (blocked "possibly blocked by confinement\n")
+            (ends
+             `(("both streams" ("out\nerr\n" (exit 3)) "exit 3\nout\nerr\n")
+               ("the input's end" ("after\n") "exit 0\nafter\n")
+               ("killed" ((exit 137)) "exit 137\n")
+               ("bytes that are no text" ("a\377b") "exit 0\na\uFFFDb")
+               ("a character cut in two" ("a\342" 1 "\202\254b") "exit 0\na€b")
+               ("a read-only file" ("error: Read-only file system\n" (exit 255))
+                ,(concat "exit 255\nerror: Read-only file system\n" blocked))
+               ("denied" ("Permission denied" (exit 2))
+                ,(concat "exit 2\nPermission denied\n" blocked))
+               ("no host" ("Could not resolve host\n" (exit 6))
+                ,(concat "exit 6\nCould not resolve host\n" blocked))
+               ("no host, and no failure" ("Could not resolve host\n")
+                "exit 0\nCould not resolve host\n")
+               ("a failure without such words" ((exit 1)) "exit 1\n")
+               ("git's host" ("fatal: Could not resolve host: h\n" (exit 128))
+                ,(concat "exit 128\nfatal: Could not resolve host: h\n" blocked))
+               ("curl's host" ("curl: (6) Could not resolve host: h\n" (exit 6))
+                ,(concat "exit 6\ncurl: (6) Could not resolve host: h\n" blocked))
+               ("npm's host, again" ("npm error getaddrinfo EAI_AGAIN h\n" (exit 1))
+                ,(concat "exit 1\nnpm error getaddrinfo EAI_AGAIN h\n" blocked))
+               ("npm's host, not found" ("npm error getaddrinfo ENOTFOUND h\n" (exit 1))
+                ,(concat "exit 1\nnpm error getaddrinfo ENOTFOUND h\n" blocked))
+               ("a file not resolved" ("Could not resolve \"./missing\"\n" (exit 1))
+                "exit 1\nCould not resolve \"./missing\"\n")
+               ("a module not resolved" ("Module not found: unable to resolve h\n" (exit 1))
+                "exit 1\nModule not found: unable to resolve h\n")
+               ; How to write tests here, and how not to, A double for the programs, and a separate Emacs
+               ("bubblewrap's words" ("bwrap: Creating new namespace failed\nmore\n" (exit 1))
+                "cannot run a command: bwrap: Creating new namespace failed")
+               ("bubblewrap's words with status 2" ("bwrap: made up\n" (exit 2))
+                "exit 2\nbwrap: made up\n")
+               ("slower than the provider may be" (2 "done\n") "exit 0\ndone\n")
+               ("over its time" ("begun\n" hold) "exit stopped\nbegun\n"))))
+       (doubles-with-programs (mapcar (lambda (end) (cons (car end) (nth 1 end))) ends)
+         (assert-equal
+          (mapcar (lambda (end) (list (car end) (nth 2 end))) ends)
+          (mapcar (lambda (end)
+                    (list (car end) (command-test--said session-id tree (car end))))
+                  ends)
+          "each end of a command"))))))
+
+; IO-104: Arguments and results of run_command, Each field: output
+; DD-24: Command settings
+(deftest emacs-as-harness-command-keeps-both-ends-of-much-output ()
+  (doubles-call-with-worktree
+   nil
+   (lambda (session-id _ tree)
+     (let* ((emacs-as-harness-command-output 100)
+            (printed (mapconcat (lambda (n) (format "%d\n" n)) (number-sequence 1 1000) ""))
+            (reads (cl-loop for from from 0 below (length printed) by 300
+                            collect (substring printed from
+                                               (min (length printed) (+ from 300))))))
+       (doubles-with-programs (list (cons "much" reads))
+         ; IO-104: Arguments and results of run_command, Each field: output
+         (assert-equal
+          (format "exit 0\n%s\n%d bytes left out\n%s"
+                  (substring printed 0 50) (- (length printed) 100) (substring printed -50))
+          (command-test--said session-id tree "much")
+          "the beginning, the number, and the end"))))))
+
+; IO-95: What a Confined command can see, Format and Each field
+; DD-24: Command settings
+; BR-26: Commands run only in a Worktree, Example 1
+; UC-36: Let a model run a project's commands, Minimal guarantee
+(deftest emacs-as-harness-command-has-what-the-settings-name ()
+  (doubles-call-with-worktree
+   nil
+   (lambda (session-id project tree)
+     (let* ((home (file-name-directory (directory-file-name project)))
+            (tree-name (directory-file-name tree))
+            (git (concat project ".git"))
+            (shown (concat home "mine/shown"))
+            (kept (concat home "kept/"))
+            (harness (directory-file-name (file-truename emacs-as-harness--directory)))
+            (process-environment (append (list (concat "HOME=" home "mine")
+                                               "COMMAND_TEST_NAMED=named"
+                                               "COMMAND_TEST_SECRET=made-up-secret")
+                                         process-environment))
+            (abbreviated-home-dir nil)
+            (emacs-as-harness-command-readable (list "~/shown" (concat home "not-there")))
+            (emacs-as-harness-command-environment '("PATH" "COMMAND_TEST_NAMED" "HOME"))
+            (options nil)
+            (given (lambda ()
+                     (command-test--said session-id tree "true")
+                     (command-test--options options))))
+       (make-directory shown t)
+       (make-directory (concat git "/hooks"))
+       (write-region "" nil (concat git "/HEAD") nil 'silent)
+       (write-region "" nil (concat git "/config") nil 'silent)
+       (make-directory kept)
+       (make-symbolic-link "../project" (concat kept "extensions"))
+       (doubles-with-programs (list (cons "true" (lambda (call)
+                                                   (setq options (plist-get call :options))
+                                                   nil)))
+         (pcase-let ((`(,binds . ,variables)
+                      (with-temp-buffer
+                        (setq-local process-environment
+                                    (cons "COMMAND_TEST_NAMED=of-the-buffer"
+                                          process-environment))
+                        (funcall given))))
+           ; IO-95: What a Confined command can see, Format and Each field: readable, worktree, and repository
+           (assert-equal
+            (list (list "--bind" tree-name t)
+                  (list "--ro-bind" shown t)
+                  (list "--ro-bind" git t)
+                  (list "--ro-bind" (concat git "/config") nil)
+                  (list "--ro-bind" (concat git "/hooks") nil)
+                  (list "--ro-bind" (concat tree ".git") t))
+            (sort (cl-loop for (option source inside) in binds
+                           when (string-prefix-p home inside)
+                           collect (list option inside (equal source inside)))
+                  (lambda (a b) (string< (format "%s%s" (car a) (cadr a))
+                                         (format "%s%s" (car b) (cadr b)))))
+            "what is bound of the test's folder, and what is put in place of another")
+           (assert-equal (list (list "--bind" tree-name tree-name))
+                         (seq-filter (lambda (bind) (equal (car bind) "--bind")) binds)
+                         "the Worktree alone can be written")
+           ; IO-95: What a Confined command can see, Each field: variables and home
+           (assert-equal '(("COMMAND_TEST_NAMED" "named") ("HOME" "/home/command") ("PATH" t))
+                         (sort (mapcar (lambda (variable)
+                                         (if (equal (car variable) "PATH")
+                                             (list "PATH" t)
+                                           variable))
+                                       variables)
+                               (lambda (a b) (string< (car a) (car b))))
+                         "the variables of Emacs that the settings name, and HOME")
+           ; IO-95: What a Confined command can see, Each field: readable
+           (assert-equal nil (seq-filter (lambda (bind) (equal (nth 2 bind) harness)) binds)
+                         "another Project is not given the harness"))
+         (let ((emacs-as-harness--kept-directory kept))
+           (pcase-let ((`(,binds . ,variables) (funcall given)))
+             ; IO-95: What a Confined command can see, Each field: readable and variables
+             ; IO-154: Where the user's Extensions are kept, Format
+             (assert-equal
+              (list (list "--ro-bind" harness harness) t)
+              (list (seq-find (lambda (bind) (equal (nth 2 bind) harness)) binds)
+                    (and (member harness
+                                 (split-string (or (cadr (assoc "EMACSLOADPATH" variables)) "")
+                                               ":"))
+                         t))
+              "the Extensions' Project is given the harness, to read"))))))))
+
+; UC-36: Let a model run a project's commands, Extension 2b
+; BR-54: Every Tool call has an answer before the model is sent more, Example 2
+; IO-133: The events an Extension can follow, Each field: type
+(deftest emacs-as-harness-command-stopped-answers-every-call ()
+  (doubles-call-with-worktree
+   nil
+   (lambda (session-id _ tree)
+     (let ((events nil)
+           (sent nil)
+           (answer nil)
+           (ran nil))
+       (setq emacs-as-harness-event-functions
+             (list (lambda (event) (push (plist-get event :type) events))))
+       (doubles-with-programs `(("first" "begun\n" hold)
+                                ("second" . ,(lambda (_) (setq ran t) nil)))
+         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                    (lambda (messages give &rest _)
+                      (push messages sent)
+                      (setq answer give)
+                      #'ignore)))
+           (emacs-as-harness-send-message session-id "Go on")
+           (funcall answer nil (vector (command-test--call-of "one" "first")
+                                       (command-test--call-of "two" "second")))
+           (doubles-advance 0)
+           (emacs-as-harness-stop-conversation session-id)
+           ; UC-36: Let a model run a project's commands, Extension 2b
+           (assert-equal '("one" "exit stopped\nbegun\n")
+                         (command-test--answered
+                          (car (last (emacs-as-harness--conversation-messages
+                                      (worktree-test--conversation session-id)))))
+                         "the last message is what it had written")
+           ; IO-133: The events an Extension can follow, Each field: type
+           (assert-equal '(tool-returned stopped) (reverse (seq-take events 2))
+                         "the result, then the stop")
+           (emacs-as-harness-send-message session-id "Go on")
+           ; BR-54: Every Tool call has an answer before the model is sent more, Example 2
+           (assert-equal '(("one" "exit stopped\nbegun\n") ("two" "error" t))
+                         (mapcar (lambda (message)
+                                   (let ((id (cdr (assq 'tool_call_id message)))
+                                         (given (json-parse-string
+                                                 (cdr (assq 'content message)))))
+                                     (if-let* ((words (gethash "message" given)))
+                                         (list id (gethash "type" given)
+                                               (and (string-search "interrupted" words) t))
+                                       (list id (gethash "content" given)))))
+                                 (seq-filter (lambda (message) (assq 'tool_call_id message))
+                                             (car sent)))
+                         "the second call gets the error for an interrupted one")
+           ; BR-54: Every Tool call has an answer before the model is sent more, Example 2
+           (assert-equal nil ran "and its command did not run")
+           (emacs-as-harness-stop-conversation session-id)))))))
+
+; UC-36: Let a model run a project's commands, Main success scenario
+; UI-173: The view of one Conversation, case 2
+(deftest emacs-as-harness-command-shows-its-end-and-holds-nobody-up ()
+  (doubles-call-with-worktree
+   nil
+   (lambda (session-id project _)
+     (let ((sent nil)
+           (command "echo out")
+           (buffers (buffer-list))
+           (emacs-as-harness-views--views nil)
+           (lines (lambda ()
+                    (seq-some (lambda (buffer)
+                                (and (equal session-id
+                                            (buffer-local-value
+                                             'emacs-as-harness-view-session-id buffer))
+                                     (views-test--lines buffer)))
+                              (buffer-list)))))
+       (setq emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
+       (unwind-protect
+           (save-window-excursion
+             (doubles-with-programs (list (list command 10 "out\n"))
+               (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
+                          (lambda (messages answer &rest _)
+                            (push messages sent)
+                            (run-at-time
+                             0 nil
+                             (lambda ()
+                               (if (length= sent 1)
+                                   (funcall answer nil
+                                            (vector (command-test--call-of "c" command)))
+                                 (funcall answer "done" nil))))
+                            #'ignore)))
+                 (emacs-as-harness-views-open session-id)
+                 (emacs-as-harness-send-message session-id "Run it")
+                 (doubles-run-until
+                  (lambda () (member (concat "run_command " command) (funcall lines)))
+                  "the line of the request")
+                 (let ((other (doubles-start-conversation project)))
+                   (doubles-run-until
+                    (lambda () (eq 'waiting (worktree-test--status other)))
+                    "the other answer" 5)
+                   ; UC-36: Let a model run a project's commands, Main success scenario step 2
+                   (assert-equal '(waiting running)
+                                 (list (worktree-test--status other)
+                                       (worktree-test--status session-id))
+                                 "a second Conversation is answered while the command runs")
+                   (assert-equal t (and (member (concat "run_command " command)
+                                                (funcall lines))
+                                        t)
+                                 "the line of a request without a result"))
+                 (doubles-run-until
+                  (lambda () (eq 'waiting (worktree-test--status session-id)))
+                  "the command's end")
+                 ; UI-173: The view of one Conversation, case 2
+                 (assert-equal t (and (member (concat "run_command " command ": exit 0")
+                                              (funcall lines))
+                                      t)
+                               (format "the first line of the result: %S" (funcall lines)))
+                 ; UC-36: Let a model run a project's commands, Main success scenario step 3
+                 (assert-equal "exit 0\nout\n"
+                               (command-test--content
+                                (cdr (assq 'content (car (last (car sent))))))
+                               "the model is sent the content"))))
+         (dolist (buffer (seq-difference (buffer-list) buffers))
+           (kill-buffer buffer)))))))
+
+; IO-104: Arguments and results of run_command, Each field: command
+(deftest emacs-as-harness-command-holding-a-null-character-is-not-run ()
+  (doubles-call-with-worktree
+   nil
+   (lambda (session-id _ tree)
+     (doubles-with-programs nil
+       ; IO-104: Arguments and results of run_command, Each field: command
+       (assert-equal "the command holds a null character"
+                     (command-test--said session-id tree "echo x >made\0")
+                     "a null character")))))
 
 ; Confined commands and a separate Emacs, git add with a repository's filters, inside bubblewrap
 (defconst command-test--process-filter
@@ -116,359 +407,6 @@ done
 
 (if (not (executable-find "bwrap"))
     (message "Skipped emacs-as-harness-command-test.el: bwrap is not on the PATH")
-
-  ; IO-104: Arguments and results of run_command, Format and Each field: status and output
-  (deftest emacs-as-harness-command-gives-its-status-and-output ()
-    (command-test--call
-     (lambda (_ root _ session-id)
-       (assert-equal
-        '("exit 3\nout\nerr\n" "exit 0\nafter\n" "exit 137\n" "exit 0\na\uFFFDb")
-        (mapcar (lambda (command) (command-test--run session-id root command))
-                '("echo out; echo err >&2; exit 3"
-                  "cat; echo after"
-                  "kill -9 $$"
-                  "printf 'a\\377b'"))
-        "the status, a line break, and both streams as they came"))))
-
-  ; IO-95: What a Confined command can see, Each field: repository
-  (deftest emacs-as-harness-command-finds-no-settings-and-reads-the-repository ()
-    (dolist (variant '(plain worktree-config sha256))
-      (let ((places '("config" "sub" "worktree" "further" "include" "backup" "remotes")))
-        (command-test--call
-         (lambda (directory root _ session-id)
-           (let* ((emacs-as-harness-command-readable (list (concat directory "alias")))
-                  (command (format "d=$(git rev-parse --path-format=absolute --git-common-dir)
-git config -l; git config --worktree -l; grep -r TOKEN- \"$d\" %salias/.git
-echo \"hooks: $(ls -A \"$d/hooks\" %salias/.git/hooks \"$d/modules/sub/hooks\" | grep -v -e ':$' -e '^$')\"
-git status --porcelain && git diff --stat && git log --oneline >/dev/null && echo read"
-                                   directory directory))
-                  (content (command-test--run session-id root command)))
-             ; IO-95: What a Confined command can see, Each field: repository
-             (assert-equal (list nil t t)
-                           (list (and (string-match "TOKEN-[a-z]+" content)
-                                      (match-string 0 content))
-                                 (string-prefix-p "exit 0\n" content)
-                                 (string-suffix-p "read\n" content))
-                           (format "%s: no token, and the repository is read: %s"
-                                   variant content))
-             ; IO-95: What a Confined command can see, Each field: repository
-             (assert-equal t (and (string-search "\nhooks: \n" content) t)
-                           (format "%s: the hooks folders list nothing: %s" variant content))
-             (assert-equal nil
-                           (seq-remove (lambda (place)
-                                         (eql 0 (command-test--outside
-                                                 root (format "grep -rq TOKEN-%s %salias/.git"
-                                                              place directory))))
-                                       places)
-                           "each token is there to be found outside")))
-         (lambda (directory root)
-           (when (eq variant 'sha256)
-             (delete-directory (concat root ".git") t)
-             (worktree-test--git root "init" "-q" "-b" "main" "--object-format=sha256")
-             (worktree-test--commit root "a" "a\n"))
-           (make-symbolic-link (directory-file-name root) (concat directory "alias"))
-           (worktree-test--git root "config" "remote.origin.url"
-                               "https://me:TOKEN-config@example.invalid/x.git")
-           (worktree-test--git root "config" "include.path" "extra")
-           (worktree-test--write root ".git/extra" "[x]\n\tt = TOKEN-include\n")
-           (worktree-test--write root ".git/config~" "[x]\n\tt = TOKEN-backup\n")
-           (worktree-test--write root ".git/remotes/old" "URL: TOKEN-remotes\n")
-           (worktree-test--git root "init" "-q" "--bare" ".git/modules/sub")
-           (worktree-test--git (concat root ".git/modules/sub/") "config" "x.t" "TOKEN-sub")
-           (worktree-test--write root ".git/config.worktree" "[x]\n\tt = TOKEN-worktree\n")
-           (worktree-test--git root "worktree" "add" "-q" "--detach"
-                               (concat directory "further"))
-           (worktree-test--write root ".git/worktrees/further/config.worktree"
-                                 "[x]\n\tt = TOKEN-further\n")
-           (when (eq variant 'worktree-config)
-             (worktree-test--git root "config" "core.repositoryformatversion" "1")
-             (worktree-test--git root "config" "extensions.worktreeConfig" "true")))))))
-
-  ; BR-26: Commands run only in a Worktree, Example 1
-  ; UC-36: Let a model run a project's commands, Minimal guarantee
-  (deftest emacs-as-harness-command-changes-the-worktree-alone ()
-    (command-test--call
-     (lambda (_ root tree session-id)
-       (worktree-test--write tree "a" "changed\n")
-       (let* ((before (worktree-test--state root))
-              (content (command-test--run
-                        session-id root
-                        "cat a; echo new >made; git status --porcelain; git log --oneline | wc -l
-git add -A || echo refused")))
-         ; BR-26: Commands run only in a Worktree, Example 1
-         (assert-equal t (string-prefix-p "exit 0\nchanged\n M a\n?? made\n2\n" content)
-                       (format "the command sees the change: %s" content))
-         (assert-equal t (string-suffix-p "refused\n" content)
-                       (format "git add fails: %s" content))
-         (assert-equal "new\n" (worktree-test--read (concat tree "made"))
-                       "what it wrote is there afterwards")
-         ; UC-36: Let a model run a project's commands, Minimal guarantee
-         (assert-equal before (worktree-test--state root)
-                       "the Project's files, index, and branch are as they were")))))
-
-  ; UL-17: Confined command
-  ; IO-95: What a Confined command can see, the paragraph on the writer
-  (deftest emacs-as-harness-command-reaches-nothing-outside ()
-    (let ((server (make-network-process :name "outside" :server t :host "127.0.0.1"
-                                        :service t :noquery t))
-          (process-environment (cons "COMMAND_TEST_SECRET=made-up-secret"
-                                     process-environment)))
-      (unwind-protect
-          (command-test--call
-           (lambda (directory root tree session-id)
-             (let* ((other (car (worktree-test--start (lambda () "Change it"))))
-                    (beside (expand-file-name "../beside" tree))
-                    (dot-git (worktree-test--read (concat tree ".git")))
-                    (port (process-contact server :service))
-                    (status (lambda (command)
-                              (let ((content (command-test--run session-id root command)))
-                                (if (string-prefix-p "exit 0\n" content) 'works 'fails))))
-                    (outside (lambda (command)
-                               (if (eql 0 (command-test--outside tree command))
-                                   'works 'fails))))
-               (worktree-test--write directory "secret" "s\n")
-               (emacs-as-harness-stop-conversation other)
-               ; UL-17: Confined command
-               (command-test--run session-id root "echo x >../beside")
-               (assert-equal nil (file-exists-p beside) "nothing is written beside it")
-               (command-test--outside tree "echo x >../beside")
-               (assert-equal t (file-exists-p beside) "as is done outside")
-               (let ((commands
-                      (list (format "cat %sa" root)
-                            (format "cat %sa" (worktree-test--tree other))
-                            (format "cat %ssecret" directory)
-                            (format "bash -c 'exec 3<>/dev/tcp/127.0.0.1/%d'" port))))
-                 (assert-equal (make-list (length commands) 'fails)
-                               (mapcar status commands)
-                               "each fails inside")
-                 (assert-equal (make-list (length commands) 'works)
-                               (mapcar outside commands)
-                               "and works outside"))
-               ; IO-95: What a Confined command can see, the paragraph on the writer
-               (assert-equal 'fails (funcall status "echo x >>.git") "no write to .git")
-               (assert-equal dot-git (worktree-test--read (concat tree ".git"))
-                             ".git is as it was")
-               (assert-equal 'works (funcall outside "echo x >>.git") "as is done outside")
-               (write-region dot-git nil (concat tree ".git") nil 'silent)
-               (assert-equal
-                'fails
-                (funcall status "cat /proc/1/environ | tr '\\0' '\\n' | grep -q COMMAND_TEST_SECRET")
-                "Emacs's environment is not read")
-               (assert-equal
-                'works
-                (funcall outside
-                         "cat /proc/self/environ | tr '\\0' '\\n' | grep -q COMMAND_TEST_SECRET")
-                "as one started with it is"))))
-        (delete-process server))))
-
-  ; DD-24: Command settings
-  ; IO-95: What a Confined command can see, Each field: hosts, readable, variables, and home
-  (deftest emacs-as-harness-command-has-what-the-settings-name ()
-    (command-test--call
-     (lambda (directory root tree session-id)
-       (worktree-test--write directory "shown/f" "read\n")
-       (worktree-test--write
-        tree "server.el"
-        ";;; -*- lexical-binding: t -*-
-\(make-network-process :name \"s\" :server t :host \"127.0.0.1\" :service 47113)
-(delete-process (open-network-stream \"c\" nil \"localhost\" 47113))
-(princ \"reached\")")
-       (let ((emacs-as-harness-command-readable
-              (list "~/shown" (concat directory "not-there")))
-             (emacs-as-harness-command-environment '("PATH" "COMMAND_TEST_NAMED" "HOME"))
-             (process-environment (cons "COMMAND_TEST_NAMED=named" process-environment)))
-         (with-temp-buffer
-           (setq-local process-environment
-                       (cons "COMMAND_TEST_NAMED=of-the-buffer" process-environment))
-           ; IO-95: What a Confined command can see, Each field: readable, variables, and home
-           (assert-equal
-            "exit 0\nread\nkept\nnamed\n/home/command\n"
-            (command-test--run
-             session-id root
-             (format "cat %sshown/f; echo x 2>/dev/null >%sshown/f || echo kept
-echo \"$COMMAND_TEST_NAMED\"; echo \"$HOME\"; ls -A \"$HOME\""
-                     directory directory))
-            "readable is read and not written, the variable is given, home is empty"))
-         ; IO-95: What a Confined command can see, Each field: hosts
-         (assert-equal "exit 0\nreached"
-                       (command-test--run session-id root "emacs -Q --batch -l server.el")
-                       "a server started inside is reached at localhost")))))
-
-  ; BR-27: A stopped command leaves nothing running, Examples 1 and 2
-  (deftest emacs-as-harness-command-stopped-leaves-nothing-running ()
-    (command-test--call
-     (lambda (_ root tree session-id)
-       (let ((command "emacs -Q --batch --eval '(call-process \"sleep\" nil 0 nil \"37\")'
-echo begun; sleep 37 & touch started; wait"))
-         (let* ((emacs-as-harness-command-seconds 1)
-                (given (command-test--start session-id root command))
-                (running nil))
-           (worktree-test--wait (lambda () (file-exists-p (concat tree "started"))))
-           (setq running (try-test--descendants))
-           (assert-equal t (<= 3 (length running)) "the processes are there")
-           (worktree-test--wait given)
-           ; BR-27: A stopped command leaves nothing running, Example 2
-           (assert-equal "exit stopped\nbegun\n"
-                         (command-test--content (funcall given))
-                         "the model is given what it had written")
-           ; BR-27: A stopped command leaves nothing running, Example 2
-           (assert-equal t (worktree-test--wait
-                            (lambda () (not (seq-some #'try-test--running-p running))))
-                         "time: no process is left")
-           (delete-file (concat tree "started")))
-         (let ((events nil)
-               (sent nil)
-               (answer nil)
-               (running nil))
-           (setq emacs-as-harness-event-functions
-                 (list (lambda (event) (push (plist-get event :type) events))))
-           (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                      (lambda (messages give &rest _)
-                        (push messages sent)
-                        (setq answer give)
-                        #'ignore)))
-             (emacs-as-harness-send-message session-id "Go on")
-             (funcall answer nil (vector (command-test--call-of "one" command)
-                                         (command-test--call-of "two" "touch second")))
-             (worktree-test--wait (lambda () (file-exists-p (concat tree "started"))))
-             (setq running (try-test--descendants))
-             (assert-equal t (<= 3 (length running)) "the processes are there")
-             (emacs-as-harness-stop-conversation session-id)
-             ; BR-27: A stopped command leaves nothing running, Example 1
-             (assert-equal t (worktree-test--wait
-                              (lambda () (not (seq-some #'try-test--running-p running))))
-                           "user: no process is left")
-             ; UC-36: Let a model run a project's commands, Extension 2b
-             (assert-equal '("one" "exit stopped\nbegun\n")
-                           (command-test--answered
-                            (car (last (emacs-as-harness--conversation-messages
-                                        (worktree-test--conversation session-id)))))
-                           "the last message is what it had written")
-             ; IO-133: The events an Extension can follow, Each field: type
-             (assert-equal '(tool-returned stopped) (reverse (seq-take events 2))
-                           "the result, then the stop")
-             (emacs-as-harness-send-message session-id "Go on")
-             ; BR-54: Every Tool call has an answer before the model is sent more, Example 2
-             (assert-equal '(("one" "exit stopped\nbegun\n") ("two" "error" t))
-                           (mapcar (lambda (message)
-                                     (let ((id (cdr (assq 'tool_call_id message)))
-                                           (given (json-parse-string
-                                                   (cdr (assq 'content message)))))
-                                       (if-let* ((words (gethash "message" given)))
-                                           (list id (gethash "type" given)
-                                                 (and (string-search "interrupted" words) t))
-                                         (list id (gethash "content" given)))))
-                                   (seq-filter (lambda (message)
-                                                 (assq 'tool_call_id message))
-                                               (car sent)))
-                           "the second call gets the error for an interrupted one")
-             ; BR-54: Every Tool call has an answer before the model is sent more, Example 2
-             (assert-equal nil (file-exists-p (concat tree "second"))
-                           "and its command did not run")
-             (emacs-as-harness-stop-conversation session-id)))))))
-
-  ; IO-104: Arguments and results of run_command, Each field: status
-  (deftest emacs-as-harness-command-stopped-keeps-what-emacs-had-not-read ()
-    (pcase-dolist (`(,command ,content)
-                   '(("echo out; touch written; sleep 37" "exit stopped\nout\n")
-                     ("echo out; touch written; exit 3" "exit 3\nout\n")))
-      (command-test--call
-       (lambda (_ _ tree session-id)
-         (let ((answer nil))
-           (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                      (lambda (_ give &rest _)
-                        (setq answer give)
-                        #'ignore)))
-             (emacs-as-harness-send-message session-id "Go on")
-             (funcall answer nil (vector (command-test--call-of "one" command)))
-             ; How to write tests here, and how not to, What a test of output Emacs has not read can be fooled by
-             (let ((deadline (+ (float-time) 30)))
-               (while (and (< (float-time) deadline)
-                           (not (and (file-exists-p (concat tree "written"))
-                                     (or (string-prefix-p "exit stopped" content)
-                                         (not (seq-some #'try-test--running-p
-                                                        (try-test--descendants)))))))))
-             (emacs-as-harness-stop-conversation session-id)
-             ; IO-104: Arguments and results of run_command, Each field: status
-             (assert-equal (list "one" content)
-                           (command-test--answered
-                            (car (last (emacs-as-harness--conversation-messages
-                                        (worktree-test--conversation session-id)))))
-                           (format "%s: what it had written" command))))))))
-
-  ; IO-104: Arguments and results of run_command, Each field: output
-  (deftest emacs-as-harness-command-keeps-both-ends-of-much-output ()
-    (command-test--call
-     (lambda (_ root _ session-id)
-       (let ((emacs-as-harness-command-output 100)
-             (printed (mapconcat (lambda (n) (format "%d\n" n))
-                                 (number-sequence 1 100000) "")))
-         ; IO-104: Arguments and results of run_command, Each field: output
-         (assert-equal
-          (format "exit 0\n%s\n%d bytes left out\n%s"
-                  (substring printed 0 50) (- (length printed) 100) (substring printed -50))
-          (command-test--run session-id root "seq 1 100000")
-          "the beginning, the number, and the end")))))
-
-  ; UC-36: Let a model run a project's commands, Main success scenario
-  ; UI-173: The view of one Conversation, case 2
-  (deftest emacs-as-harness-command-shows-its-end-and-holds-nobody-up ()
-    (review-test--call
-     (lambda (_ root)
-       (worktree-test--commit root "a" "a\n")
-       (setq emacs-as-harness-event-functions (list #'emacs-as-harness-views--follow))
-       (let* ((command "while [ ! -e go ]; do sleep 0.05; done; echo out")
-              (sent nil)
-              (lines (lambda (id)
-                       (seq-some (lambda (buffer)
-                                   (and (equal id (buffer-local-value
-                                                   'emacs-as-harness-view-session-id buffer))
-                                        (views-test--lines buffer)))
-                                 (buffer-list)))))
-         (cl-letf (((symbol-function 'emacs-as-harness--raw-api-request)
-                    (lambda (messages answer &rest _)
-                      (push messages sent)
-                      (run-at-time
-                       0 nil
-                       (lambda ()
-                         (if (length= sent 1)
-                             (funcall answer nil
-                                      (vector (json-parse-string
-                                               (emacs-as-harness--json
-                                                (list :id "c" :function
-                                                      (list :name "run_command"
-                                                            :arguments
-                                                            (emacs-as-harness--json
-                                                             (list :command command))))))))
-                           (funcall answer "done" nil))))
-                      #'ignore)))
-           (let* ((id (command-test--converse #'emacs-as-harness-start-change root))
-                  (tree (worktree-test--tree id)))
-             (worktree-test--wait (lambda () (member (concat "run_command " command)
-                                                     (funcall lines id))))
-             (let ((other (command-test--converse
-                          #'emacs-as-harness-start-conversation root)))
-               (worktree-test--wait
-                (lambda () (eq 'waiting (worktree-test--status other))))
-               ; UC-36: Let a model run a project's commands, Main success scenario step 2
-               (assert-equal '(waiting running)
-                             (list (worktree-test--status other) (worktree-test--status id))
-                             "a second Conversation is answered while the command runs")
-               (assert-equal t (and (member (concat "run_command " command) (funcall lines id))
-                                    t)
-                             "the line of a request without a result"))
-             (worktree-test--write tree "go" "")
-             (worktree-test--wait (lambda () (eq 'waiting (worktree-test--status id))))
-             ; UI-173: The view of one Conversation, case 2
-             (assert-equal t (and (member (concat "run_command " command ": exit 0")
-                                          (funcall lines id))
-                                  t)
-                           (format "the first line of the result: %S" (funcall lines id)))
-             ; UC-36: Let a model run a project's commands, Main success scenario step 3
-             (assert-equal "exit 0\nout\n"
-                           (command-test--content
-                            (cdr (assq 'content (car (last (car sent))))))
-                           "the model is sent the content")))))))
 
   ; UC-36: Let a model run a project's commands, Main success scenario step 2
   ; UC-110: Get the model's answer in a Conversation, Extension 4a
@@ -586,124 +524,6 @@ exit 1
                (set-file-modes (concat tree "zz") #o755))
              (dolist (buffer (seq-difference (buffer-list) buffers))
                (kill-buffer buffer))))))))
-
-  ; IO-95: What a Confined command can see, Each field: repository
-  (deftest emacs-as-harness-command-reads-no-settings-in-a-folder-that-cannot-be-listed ()
-    (command-test--call
-     (lambda (_ root _ session-id)
-       (let ((folder (concat root ".git/modules/m")))
-         (worktree-test--git root "init" "-q" "--bare" ".git/modules/m")
-         (worktree-test--git (concat folder "/") "config" "x.t" "TOKEN-unlisted")
-         (worktree-test--git root "config" "include.path" "modules/m/included")
-         (worktree-test--write root ".git/modules/m/included" "")
-         (unwind-protect
-             (progn
-               (set-file-modes folder #o300)
-               ; IO-95: What a Confined command can see, Each field: repository
-               (assert-equal
-                "exit 0\nunread\n"
-                (command-test--run
-                 session-id root
-                 "cat \"$(git rev-parse --git-common-dir)/modules/m/config\" 2>/dev/null || echo unread")
-                "a file of settings is not read by its name"))
-           (set-file-modes folder #o755))))))
-
-  ; BR-77: No command runs unconfined without the user's approval, Example 2
-  ; Confined commands and a separate Emacs, What bubblewrap says where it cannot confine
-  (deftest emacs-as-harness-command-is-not-run-where-bwrap-cannot-confine ()
-    (command-test--call
-     (lambda (directory root tree session-id)
-       (worktree-test--write directory "bin/bwrap" "#!/bin/sh
-echo 'bwrap: Creating new namespace failed' >&2
-exit 1
-")
-       (set-file-modes (concat directory "bin/bwrap") #o755)
-       (let ((exec-path (cons (concat directory "bin") exec-path)))
-         ; BR-77: No command runs unconfined without the user's approval, Example 2
-         (assert-equal "cannot run a command: bwrap: Creating new namespace failed"
-                       (command-test--error
-                        session-id root "run_command"
-                        (emacs-as-harness--json (list :command "echo x >ran")))
-                       "the model is given an error"))
-       (assert-equal nil (file-exists-p (concat tree "ran")) "nothing has run"))))
-
-  ; IO-95: What a Confined command can see, Each field: repository
-  (deftest emacs-as-harness-command-reads-the-files-as-the-repository-has-them ()
-    (command-test--call
-     (lambda (_ root _ session-id)
-       ; IO-95: What a Confined command can see, Each field: repository
-       (assert-equal
-        "exit 0\nhidden\n"
-        (command-test--run session-id root
-                           "touch crlf; git status --porcelain; git config x.t || echo hidden")
-        "git status names no file, and a setting of another name is not seen"))
-     (lambda (_ root)
-       (worktree-test--git root "config" "core.autocrlf" "true")
-       (worktree-test--git root "config" "x.t" "TOKEN")
-       (worktree-test--commit root "crlf" "one\r\ntwo\r\n"))))
-
-  ; IO-95: What a Confined command can see, Each field: repository
-  ; Confined commands and a separate Emacs, Which object directories a repository borrows from
-  (deftest emacs-as-harness-command-reads-what-the-repository-borrows ()
-    (command-test--call
-     (lambda (directory root _ session-id)
-       (let ((content (command-test--run
-                       session-id root
-                       (format "git log --format=%%s | tail -n 1
-cat %sfirst/.git/config %ssecond/.git/config 2>/dev/null || echo unread"
-                               directory directory))))
-         ; IO-95: What a Confined command can see, Each field: repository
-         (assert-equal "exit 0\nfirst-commit\nunread\n" content
-                       "the log is read, and no source's settings")))
-     (lambda (directory root)
-       (let ((first (concat directory "first/")))
-         (make-directory first)
-         (worktree-test--git first "init" "-q" "-b" "main")
-         (worktree-test--write first "b" "b\n")
-         (worktree-test--git first "add" "-A")
-         (worktree-test--git first "commit" "-q" "-m" "first-commit")
-         (worktree-test--git directory "clone" "-q" "--shared" "first" "second")
-         (delete-directory root t)
-         (worktree-test--git directory "clone" "-q" "--shared" "second" "project")))))
-
-  ; IO-95: What a Confined command can see, Each field: repository and home
-  ; IO-104: Arguments and results of run_command, Each field: command
-  (deftest emacs-as-harness-command-runs-despite-what-cannot-be-shown ()
-    (command-test--call
-     (lambda (_ root tree session-id)
-       (let ((hooks (concat root ".git/hooks")))
-         (make-directory hooks t)
-         (unwind-protect
-             (progn
-               (set-file-modes hooks 0)
-               ; IO-95: What a Confined command can see, Each field: repository
-               (assert-equal "exit 0\nran\n"
-                             (command-test--run session-id root "echo ran")
-                             "a folder that cannot be opened"))
-           (set-file-modes hooks #o755)))
-       ; IO-104: Arguments and results of run_command, Each field: command
-       (assert-equal "the command holds a null character"
-                     (command-test--error
-                      session-id root "run_command"
-                      (emacs-as-harness--json (list :command "echo x >made\0")))
-                     "a null character")
-       (assert-equal nil (file-exists-p (concat tree "made")) "none of it has run")
-       (let ((emacs-as-harness-command-readable '("/home")))
-         ; IO-95: What a Confined command can see, Each field: home
-         (assert-equal "exit 0\nx\n"
-                       (command-test--run session-id root
-                                          "echo x >\"$HOME/f\" && cat \"$HOME/f\"")
-                       "a file can be written in HOME where /home is readable")))))
-
-  ; BR-44: A Tool's operation ends once, and in time, Rule
-  (deftest emacs-as-harness-command-is-not-ended-at-the-provider-time-limit ()
-    (command-test--call
-     (lambda (_ root _ session-id)
-       (let ((emacs-as-harness-provider-seconds 1))
-         ; BR-44: A Tool's operation ends once, and in time, Rule
-         (assert-equal "exit 0\ndone\n"
-                       (command-test--run session-id root "sleep 2; echo done")
-                       "the command has a limit of its own")))))
 
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Examples 1 to 4
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 3
@@ -1146,50 +966,6 @@ cat\n" (substring made 0 2) (substring made 2 4)
            (worktree-test--git root "config" "filter.up.clean" "sh lfs.sh")
            (worktree-test--commit root ".gitattributes" "*.up filter=up\n"))))))
 
-  ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 9
-  (deftest emacs-as-harness-command-visiting-a-file-of-a-worktree-runs-no-filter ()
-    (review-test--call
-     (lambda (_ root)
-       (worktree-test--git root "config" "filter.up.clean" "sh up.sh")
-       (worktree-test--commit root "up.sh" "cat\n" ".gitattributes" "*.up filter=up\n"
-                              "x.up" "x\n")
-       (let* ((session-id (car (worktree-test--start (lambda () "Change it"))))
-              (tree (worktree-test--tree session-id))
-              (file (concat tree "x.up"))
-              (ran (lambda ()
-                     (prog1 (file-exists-p (concat root "ran"))
-                       (when (file-exists-p (concat root "ran"))
-                         (delete-file (concat root "ran")))))))
-         (emacs-as-harness-stop-conversation session-id)
-         (worktree-test--write tree "up.sh" (format "echo x >>%sran 2>/dev/null\ncat\n" root))
-         (worktree-test--write tree "x.up" "y\n")
-         (with-current-buffer (find-file-noselect file)
-           (let ((visited (funcall ran)))
-             (worktree-test--write tree "x.up" "z\n")
-             (revert-buffer t t)
-             (let ((reverted (funcall ran)))
-               (erase-buffer)
-               (insert "w\n")
-               (save-buffer)
-               ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 9
-               (assert-equal '(nil nil nil) (list visited reverted (funcall ran))
-                             "no filter runs as the file is visited, reverted, and saved")))
-           ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule and Example 9
-           (let ((process-environment
-                  (cons "GIT_CONFIG_PARAMETERS='filter.up.process=sh up.sh'" process-environment)))
-             (worktree-test--write tree "x.up" "v\n")
-             (revert-buffer t t)
-             (assert-equal nil (funcall ran) "nor one an inherited variable names"))
-           ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
-           (assert-equal '(edited t)
-                         (list (vc-state file)
-                               (and (string-match-p "Git:" vc-mode) t))
-                         "the mode line still says that it is edited")
-           ; BR-74: A file in a Worktree belongs to the Project the Worktree is of, Rule
-           (assert-equal (file-truename tree)
-                         (file-truename (project-root (project-current)))
-                         "the Worktree is found as the Buffer's project"))))))
-
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
   (deftest emacs-as-harness-command-what-a-filter-leaves-is-not-trusted ()
     (pcase-dolist
@@ -1328,43 +1104,6 @@ mkdir -p \"$w/made/objects/$a/$b\"; printf made >\"$w/made/objects/$a/$b/$h\"")
          ; BR-80: A Project's Git filters run confined on a Worktree's files, Example 5
          (assert-equal "new:y\n" (worktree-test--read (concat root "x.up"))
                        "the Project has the file as the new script gives it")))))
-  ; IO-104: Arguments and results of run_command, the paragraph on the writer
-  (deftest emacs-as-harness-command-says-where-confinement-may-be-why ()
-    (command-test--call
-     (lambda (_ root _ session-id)
-       ; IO-104: Arguments and results of run_command, the paragraph on the writer
-       (assert-equal
-        '(t
-          "exit 2\nPermission denied\npossibly blocked by confinement\n"
-          "exit 6\nCould not resolve host\npossibly blocked by confinement\n"
-          "exit 0\nCould not resolve host\n"
-          "exit 1\n"
-          "exit 128\nfatal: Could not resolve host: h\npossibly blocked by confinement\n"
-          "exit 6\ncurl: (6) Could not resolve host: h\npossibly blocked by confinement\n"
-          "exit 1\nnpm error getaddrinfo EAI_AGAIN h\npossibly blocked by confinement\n"
-          "exit 1\nnpm error getaddrinfo ENOTFOUND h\npossibly blocked by confinement\n"
-          "exit 1\nCould not resolve \"./missing\"\n"
-          "exit 1\nModule not found: unable to resolve h\n")
-        (cons
-         (let ((content (command-test--run session-id root "git config user.name x")))
-           (or (and (string-match-p
-                     "\\`exit [1-9][0-9]*\n.*Read-only file system\npossibly blocked by confinement\n\\'"
-                     content)
-                    t)
-               content))
-         (mapcar (lambda (command) (command-test--run session-id root command))
-                 '("printf 'Permission denied'; exit 2"
-                   "echo Could not resolve host; exit 6"
-                   "echo Could not resolve host"
-                   "false"
-                   "echo 'fatal: Could not resolve host: h'; exit 128"
-                   "echo 'curl: (6) Could not resolve host: h'; exit 6"
-                   "echo 'npm error getaddrinfo EAI_AGAIN h'; exit 1"
-                   "echo 'npm error getaddrinfo ENOTFOUND h'; exit 1"
-                   "echo 'Could not resolve \"./missing\"'; exit 1"
-                   "echo 'Module not found: unable to resolve h'; exit 1")))
-        "the line where it failed and says so, and nowhere else"))))
-
   ; UC-97: Fork a conversation with its files, Main success scenario step 2 and Success guarantee
   ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
   (deftest emacs-as-harness-command-a-sparse-fork-is-the-same-with-filters ()

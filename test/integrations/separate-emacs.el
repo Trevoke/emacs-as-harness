@@ -12,33 +12,21 @@
   "Try TEXT as the Extension a, and WAIT for its end by calling it with what says
 that it has come.  Give the outcome, each status, exit status, and event the
 sentinel was given, and all that was printed, the word named WORD."
-  (let ((start (symbol-function 'emacs-as-harness--start-confined))
-        (send (symbol-function 'process-send-string))
-        (outcome 'none)
-        (word nil)
-        (printed nil)
-        (ends nil))
-    (cl-letf (((symbol-function 'emacs-as-harness--start-confined)
-               (lambda (name program arguments filter sentinel)
-                 (funcall start name program arguments
-                          (lambda (process bytes)
-                            (push bytes printed)
-                            (funcall filter process bytes))
-                          (lambda (process event)
-                            (push (list (process-status process) (process-exit-status process)
-                                        event)
-                                  ends)
-                            (funcall sentinel process event)))))
-              ((symbol-function 'process-send-string)
-               (lambda (process input)
-                 (setq word (string-trim-right input "\n"))
-                 (funcall send process input))))
-      (emacs-as-harness--try-extension "a" text (lambda (given) (setq outcome given)))
-      (funcall wait (lambda () (not (eq outcome 'none)))))
-    (list outcome
-          (nreverse ends)
-          (string-replace word "WORD"
-                          (decode-coding-string (apply #'concat (nreverse printed)) 'utf-8)))))
+  (let ((send (symbol-function 'process-send-string))
+        (word nil))
+    (pcase-let ((`(,outcome ,ends ,printed)
+                 (acceptance-recording
+                  (lambda (_)
+                    (let ((outcome 'none))
+                      (cl-letf (((symbol-function 'process-send-string)
+                                 (lambda (process input)
+                                   (setq word (string-trim-right input "\n"))
+                                   (funcall send process input))))
+                        (emacs-as-harness--try-extension
+                         "a" text (lambda (given) (setq outcome given)))
+                        (funcall wait (lambda () (not (eq outcome 'none)))))
+                      outcome)))))
+      (list outcome ends (string-replace word "WORD" (decode-coding-string printed 'utf-8))))))
 
 (defun separate-emacs-row (said)
   "The row of a try of a that prints SAID, its word put where WORD stands, and
@@ -246,10 +234,13 @@ and the forms of the text that make it")
   "What FORM gives in an Emacs that has the harness from HARNESS, and holds the
 folder HELD open as 7 and as 12."
   (with-temp-buffer
-    (call-process
-     (executable-find "bash") nil '(t nil) nil "-c" "exec 7<\"$0\" 12<\"$0\"; exec \"$@\"" held
-     (expand-file-name invocation-name invocation-directory) "-Q" "--batch" "-L" harness
-     "--eval" (prin1-to-string `(prin1 ,form)))
+    (let ((status (call-process
+                   (executable-find "bash") nil '(t nil) nil "-c"
+                   "exec 7<\"$0\" 12<\"$0\"; exec \"$@\"" held
+                   (expand-file-name invocation-name invocation-directory) "-Q" "--batch"
+                   "-L" harness "--eval" (prin1-to-string `(prin1 ,form)))))
+      (unless (eql status 0)
+        (error "The Emacs elsewhere ended with %s, and had printed %S" status (buffer-string))))
     (goto-char (point-min))
     (read (current-buffer))))
 

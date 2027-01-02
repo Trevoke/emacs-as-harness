@@ -153,8 +153,8 @@ All tests of one run share an Emacs. What one leaves behind can fail another tha
 | =(doubles-git-diff-row TEXT TREE)=            | a row that answers with TEXT the diff shown of TREE, "present" unless given, against "base" |
 | =(doubles-git-add-row FUNCTION)=              | the row of =add=: it calls FUNCTION with the arguments, and with the names in the file of =--pathspec-from-file=, which need =--pathspec-file-nul= |
 | =(doubles-connections)=, =(doubles-open P)=, =(doubles-output P TEXT)=, =(doubles-end P)=, =(doubles-answer P BODY)= | the moves; an answer leaves the connection open |
-| =(doubles-with-programs ROWS BODY)=           | on the double clock, stands in for a program the harness confines. A row is =(RUN . STEPS)=, RUN the whole text of a command or =(try NAME)=; STEPS are as a response's, and =(exit CODE)= or =(signal NUMBER)= ends the program. STEPS may be a function of the call's =:input=, =:text=, and =:options=. It confines nothing, and shows nothing of what a program could reach |
-| =(doubles-try-row NAME :error :changed :defined :provided)= | the row of a try of the Extension NAME, with the word the harness sent it |
+| =(doubles-with-programs ROWS BODY)=           | on the double clock, stands in for a program the harness confines. A row is =(RUN . STEPS)=, RUN the whole text of a command or =(try NAME)=; STEPS are as a response's, and =(exit CODE)= ends the program; one killed inside bubblewrap is =(exit 137)=. Nothing may follow =hold= or =(exit CODE)=. STEPS may be a function of the call's =:input=, =:text=, and =:options=. It confines nothing, and shows nothing of what a program could reach |
+| =(doubles-try-row NAME :error :changed :defined :provided :text)= | the row of a try of the Extension NAME, with the word the harness sent it |
 | =(doubles-fail P EVENT)=                      | the connection does not open: its status is =failed=, and its sentinel is told EVENT, as "failed with code 111\n" where it is refused; with none it is told nothing, as where the name is not found |
 
 A test file of its own requires these, in this order. Without =emacs-as-harness= a block ends in =void-variable=, and without =test-home= the file runs under the user's own =HOME=:
@@ -263,6 +263,11 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 - *Do* take =upcase-word=, not =car-safe=, for a primitive that a text sets: with =car-safe= set, the separate Emacs itself lost the method of =seq-length= the same text had added (2027-01-01).
 - Where =doubles-programs-answer-as-the-separate-emacs-does= fails, *do* mend the row, not the comparison: a function the text defines is named twice, which an answer written by hand had wrong (2027-01-01).
 - Where the cases of many tests go into one text, *do* give each a thing only it brings about. A library that one case loads is no longer new to the next: the file a text writes requires =ruler-mode=, and the advice set before its library comes is on =animate= (2027-01-01).
+- *Do* wait for what was printed before the limit of a command passes on the double clock: the limit does not wait for a program to print (2027-01-02).
+- *Do* set a small limit where the limit is to pass: the clock takes 0.75 seconds to pass 600 (2027-01-02).
+- *Do* wait with =doubles-run-until= for a Tool's result once the clock has been moved. The result comes by a timer of 0 seconds, which is due ahead of real time, so a wait on real time never gets it (2027-01-02).
+- *Do* start a server that a test asks for real outside a block of the doubles: inside, =make-network-process= is the doubles' own (2027-01-02).
+- *Do* run =elk integrations= after a change to the double for programs: =doubles-programs-answer-as-commands-do= there compares it with bubblewrap.
 
 * Waiting
 
@@ -424,6 +429,9 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
 - *Do* write a file named =.gpg= with =file-name-handler-alist= nil. Without it =write-region= encrypts, asks for a key, and a batch run waits for ever.
 - *Do* stand in =read-string= in every test that starts a Conversation, the ones that are to quit before the question too. Without the code it is reached, and batch Emacs ends at the end of standard input with no test named.
 - *Do* see the case that runs last in a table fail too: the case of a fork was seen only with the cases turned about.
+
+- *Do* commit a file for =core.autocrlf= with LF, write it in the Worktree with CRLF, and =git add= it there. With CRLF committed, Git converts nothing, and the test passed with the setting left out (2027-01-02).
+- *Do not* compare a filtered file with =vc-diff= where nothing is to run: that is the user's command, and by BR-80 (A Project's Git filters run confined on a Worktree's files) it does run the filter (2027-01-02).
 
 * Reading the output of a run
 - A failed assertion that prints a file read as bytes, such as Git's index, makes the output binary, and =grep= then says only that it matches. *Do* use =grep -a=.
