@@ -94,3 +94,7 @@ Its double, measures, texts, and breaks hold.
 
 - The story of UC-90, UC-36, UC-110, UC-97, UC-116, and UC-94 stays one acceptance test.
 - UC-10: Export a conversation stays as it is. It is not reified yet, and that is fine for now; its acceptance test comes with it.
+
+## Seen on the way
+
+- For task 23, provider.el: `raw-api-request-asks-nothing-about-insecure-connection` and `raw-api-request-leaves-slow-connection-alone` failed once on 2027-01-02, "cannot reach https://localhost:…", with `elk integrations` beside `elk test-4x`; they passed in the two runs after. Why is not known; load is a guess.
