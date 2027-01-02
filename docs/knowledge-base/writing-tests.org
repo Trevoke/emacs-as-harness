@@ -321,6 +321,8 @@ In =test/raw-api-start-test.el=, begin with =start-test--call-after-turns=, whic
   #    ls: cannot access '/tmp/acceptance-outside': No such file or directory
   #+end_src
 
+- *Do not* take the double of bwrap for bwrap. It allows a new =--ro-bind= place below a read-only folder and an "=" in the name of =--setenv=, which bwrap refuses, and a =--tmpfs= over an earlier bind, which bwrap takes and then hides the bind under it (bubblewrap 0.13.0, 2027-01-02).
+
 * How a real model is made sure of
 
 - *Do* look at what was done, the results of Tools in the transcript and the files of the Worktree, and not at the words of an answer.

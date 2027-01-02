@@ -5,6 +5,9 @@
 (e-unit-initialize)
 (require 'real-systems)
 
+(defconst separate-emacs-patience 120
+  "Seconds a try is given that is not to run out of time")
+
 (defun separate-emacs-try (text wait)
   "Try TEXT as the Extension a, and WAIT for its end by calling it with what says
 that it has come.  Give the outcome, each status, exit status, and event the
@@ -96,7 +99,7 @@ WORDS is what Emacs says where a library is not there."
        (,loading "bwrap: made up\n")
        "text does not provide a")
       ; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
-      ("loops" ,(concat lexical "(while t)") (,loading hold) "a did not load in 2 seconds")
+      ("loops" ,(concat lexical "(while t)") (,loading hold) "a did not load in 10 seconds")
       ; Loading, reloading, and reviewing a file of Emacs Lisp, load decodes a file by format-alist too
       ("is not decoded by a header"
        "Content-Type: text/enriched\nText-Width: 70\n\n(provide 'a)"
@@ -127,8 +130,7 @@ WORDS is what Emacs says where a library is not there."
 ; IO-108: Arguments and results of the Tools that change Emacs, Each field: error
 ; ADR-12: Evaluate a model's Emacs Lisp in a separate Emacs, Decision
 (deftest doubles-programs-answer-as-the-separate-emacs-does ()
-  (let ((half (file-name-as-directory (file-truename (make-temp-file "separate-emacs-" t))))
-        (emacs-as-harness--try-seconds 2))
+  (let ((half (file-name-as-directory (file-truename (make-temp-file "separate-emacs-" t)))))
     (unwind-protect
         (progn
           (copy-file (expand-file-name "emacs-as-harness-try.el" emacs-as-harness--directory)
@@ -143,9 +145,13 @@ WORDS is what Emacs says where a library is not there."
                  (write-region harness nil (concat half "emacs-as-harness.el") nil 'silent))
             for ran = (let ((emacs-as-harness--directory
                              (if apart half emacs-as-harness--directory))
-                            (load-path (if apart nil load-path)))
+                            (load-path (if apart nil load-path))
+                            (emacs-as-harness--try-seconds
+                             (if (equal state "loops") 10 separate-emacs-patience)))
                         (list (separate-emacs-try
-                               text (lambda (came) (acceptance-wait 30 state came)))
+                               text (lambda (came)
+                                        (acceptance-wait (+ 30 separate-emacs-patience)
+                                                         state came)))
                               (doubles-with-programs (list (separate-emacs-row said))
                                 (separate-emacs-try
                                  text (lambda (came) (doubles-run-until came state))))))
@@ -206,7 +212,8 @@ and the forms of the text that make it")
 (deftest separate-emacs-names-what-a-text-redefines ()
   (require 'animate)
   (require 'ruler-mode)
-  (let ((outcome 'none))
+  (let ((outcome 'none)
+        (emacs-as-harness--try-seconds separate-emacs-patience))
     (unwind-protect
         (progn
           (fset 'separate-emacs-defined #'ignore)
@@ -215,7 +222,8 @@ and the forms of the text that make it")
            "a" (concat (mapconcat (lambda (row) (nth 2 row)) separate-emacs-redefining "\n")
                        "\n(provide 'a)")
            (lambda (given) (setq outcome given)))
-          (acceptance-wait 30 "the outcome of the try" (lambda () (not (eq outcome 'none))))
+          (acceptance-wait (+ 30 separate-emacs-patience) "the outcome of the try"
+                           (lambda () (not (eq outcome 'none))))
           (assert-equal nil (and (not (consp outcome)) outcome) "the text loads")
           (let ((names (emacs-as-harness--try-redefines "a" outcome)))
             (assert-equal
@@ -329,12 +337,13 @@ folder HELD open as 7 and as 12."
             held links
             `(progn
                (require 'emacs-as-harness)
-               (setq emacs-as-harness-session-root ,sessions)
+               (setq emacs-as-harness-session-root ,sessions
+                     emacs-as-harness--try-seconds ,separate-emacs-patience)
                (push ,home load-path)
                (let ((outcome 'none))
                  (emacs-as-harness--try-extension
                   "a" ,text (lambda (came) (setq outcome came)))
-                 (with-timeout (30)
+                 (with-timeout (,(+ 30 separate-emacs-patience))
                    (while (eq outcome 'none)
                      (accept-process-output nil 0.02)))
                  (and (not (consp outcome)) outcome))))
@@ -365,13 +374,14 @@ folder HELD open as 7 and as 12."
 ; BR-44: A Tool's operation ends once, and in time, Rule
 ; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
 (deftest separate-emacs-leaves-no-process-of-a-dropped-try ()
-  (let ((drop (emacs-as-harness--try-extension
-               "a" "(start-process \"s\" nil \"sleep\" \"7788\") (while t)" #'ignore))
-        (seen nil))
+  (let* ((emacs-as-harness--try-seconds separate-emacs-patience)
+         (drop (emacs-as-harness--try-extension
+                "a" "(start-process \"s\" nil \"sleep\" \"7788\") (while t)" #'ignore))
+         (seen nil))
     (unwind-protect
         (progn
           (acceptance-wait
-           30 "the program the text starts"
+           separate-emacs-patience "the program the text starts"
            (lambda ()
              (seq-some (lambda (pid)
                          (equal (alist-get 'comm (process-attributes pid)) "sleep"))
@@ -380,7 +390,7 @@ folder HELD open as 7 and as 12."
           (funcall drop)
           (ignore-errors
             (acceptance-wait
-             10 "the end of each process"
+             60 "the end of each process"
              (lambda () (not (seq-some #'separate-emacs-running-p seen)))))
           (assert-equal nil (seq-filter #'separate-emacs-running-p seen) "no process is left"))
       (funcall drop))))

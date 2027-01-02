@@ -660,18 +660,23 @@ function called with the guide's name first.  Give how it ended, the guide,
          (emacs-as-harness-test--unload "eah-try-test-there" 'eah-try-test-there-fn))))))
 
 
-; UC-112: Have a model write an Extension of one file, Main success scenario steps 1 to 4
-; UI-149: The question before an Extension of one file is loaded, its words and first example
-; IO-141: Canonical transcript Approval encoding, Each field: before and after
-(deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
-  (doubles-with-programs (list (doubles-try-row "insert-date" :defined '("insert-date")))
-    (let ((text ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
+(defconst try-test--insert-date
+  ";;; insert-date.el --- Insert today's date -*- lexical-binding: t -*-
 \(defun insert-date ()
   \"Insert today's date.\"
   (interactive)
   (insert (format-time-string \"%Y-%m-%d\")))
 \(provide 'insert-date)
-"))
+")
+
+; UC-112: Have a model write an Extension of one file, Main success scenario steps 1 to 4
+; UI-149: The question before an Extension of one file is loaded, its words and first example
+; IO-141: Canonical transcript Approval encoding, Each field: before and after
+(deftest emacs-as-harness-try-then-ask-and-load-insert-date ()
+  (doubles-with-programs
+      (list (doubles-try-row "insert-date" :text try-test--insert-date
+                             :defined '("insert-date")))
+    (let ((text try-test--insert-date))
       (unwind-protect
           (views-test--call-loading
            nil
@@ -1286,16 +1291,21 @@ in the echo area, and what was asked, with what was shown beside the question."
        (assert-equal '("Extension to load: " ("eah-offered") t) given
                      "it offers, and takes, the Extensions of the Project alone")))))
 
+(defconst try-test--own-edited
+  ";; -*- lexical-binding: t -*-\n(defun eah-own-old () 2)\n(provide 'eah-own)\n")
+
 ; UI-144: The command that loads an Extension's file as it is now, its words and case 1
 ; UI-149: The question before an Extension of one file is loaded, its words and cases 1 and 2
 ; UC-112: Have a model write an Extension of one file, Extension 5b
 ; BR-28: An Approval covers one exact change, Rule
 (deftest emacs-as-harness-try-loads-the-users-own-edit-once-they-agree ()
-  (doubles-with-programs (list (doubles-try-row "eah-own" :defined '("eah-own-old")))
+  (doubles-with-programs
+      (list (doubles-try-row "eah-own" :text try-test--own-edited
+                             :defined '("eah-own-old")))
     (try-test--with-extensions
      (lambda (_home)
        (let* ((approved ";; -*- lexical-binding: t -*-\n(provide 'eah-own)\n")
-              (edited ";; -*- lexical-binding: t -*-\n(defun eah-own-old () 2)\n(provide 'eah-own)\n")
+              (edited try-test--own-edited)
               (later ";; -*- lexical-binding: t -*-\n(provide 'eah-own) ; written while the question was open\n")
               (kept (emacs-as-harness-test--kept "eah-own"))
               (question (list "Load eah-own as shown? "
@@ -1349,13 +1359,14 @@ in the echo area, and what was asked, with what was shown beside the question."
                              "after a yes, a start loads it"))
            (emacs-as-harness-test--unload "eah-own" 'eah-own-old)))))))
 
+(defconst try-test--bad ";; -*- lexical-binding: t -*-\n(error \"no luck\")\n")
+
 ; UI-144: The command that loads an Extension's file as it is now, case 2
 (deftest emacs-as-harness-try-asks-nothing-of-a-file-that-cannot-be-loaded ()
-  (doubles-with-programs (list (doubles-try-row "eah-bad" :error "no luck"))
+  (doubles-with-programs (list (doubles-try-row "eah-bad" :text try-test--bad :error "no luck"))
     (try-test--with-extensions
      (lambda (_home)
-       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-bad")
-                                   ";; -*- lexical-binding: t -*-\n(error \"no luck\")\n")
+       (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-bad") try-test--bad)
        (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-bare") "(provide (quote eah-bare))\n")
        (emacs-as-harness-test--put (emacs-as-harness-test--kept "eah-huge")
                                    (make-string 80001 ?\;))

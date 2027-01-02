@@ -673,7 +673,7 @@ gives all it was told so far: each read, and each status, exit status, and event
   (doubles-with-programs
       `(("make" "begun é\n" 40 "done\n" (exit 2))
         ("quiet")
-        ("shot" (signal 9))
+        ("shot" (exit 137))
         ("say" . ,(lambda (call)
                     (list (plist-get call :input) (plist-get call :text)
                           (car (plist-get call :options))))))
@@ -691,7 +691,7 @@ gives all it was told so far: each read, and each status, exit status, and event
                     (funcall told)))
     (assert-equal
      '(((exit 0 "finished\n"))
-       ((signal 9 "killed\n"))
+       ((exit 137 "exited abnormally with code 137\n"))
        ("in\n" "say" "--unshare-all" (exit 0 "finished\n")))
      (cl-loop for command in '("quiet" "shot" "say")
               collect (pcase-let ((`(,process . ,told)
@@ -804,6 +804,27 @@ gives all it was told so far: each read, and each status, exit status, and event
                                          (car (apply #'doubles-test--start
                                                      (list "emacs-as-harness-command"
                                                            (doubles-test--command "held")))))))
+              ("stopped, its input never closed"
+               ,(lambda () (delete-process (car (doubles-test--start
+                                                 "emacs-as-harness-command"
+                                                 (doubles-test--command "held"))))))
+              ("ends, its input never closed"
+               ,(lambda () (doubles-test--start "emacs-as-harness-command"
+                                                (doubles-test--command "held"))))
+              ("cannot chdir to /doubles/none"
+               ,(lambda () (funcall with "--chdir" "/doubles/none")))
+              ("steps after hold"
+               ,(lambda ()
+                  (process-send-eof
+                   (car (doubles-test--start "emacs-as-harness-command"
+                                             (doubles-test--command "late"))))
+                  (doubles-advance 0)))
+              ("steps after (exit 0)"
+               ,(lambda ()
+                  (process-send-eof
+                   (car (doubles-test--start "emacs-as-harness-command"
+                                             (doubles-test--command "gone"))))
+                  (doubles-advance 0)))
               ("the step boom" ,(lambda ()
                                   (process-send-eof
                                    (car (doubles-test--start "emacs-as-harness-command"
@@ -811,7 +832,8 @@ gives all it was told so far: each read, and each status, exit status, and event
                                   (doubles-advance 0))))
             for told = (doubles-test--told
                         (lambda ()
-                          (doubles-with-programs '(("held" hold) ("odd" boom) ("other"))
+                          (doubles-with-programs '(("held" hold) ("odd" boom) ("other")
+                                                  ("late" hold 1) ("gone" (exit 0) "x"))
                             (condition-case nil
                                 (funcall call)
                               (error nil)))))

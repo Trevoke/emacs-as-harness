@@ -1005,7 +1005,21 @@ Fault where bwrap would refuse an option, or a path to bind."
                 (doubles--fault "doubles: %s is bound, which is or holds %s" source folder)))))
         (push (seq-take rest (1+ count)) options)
         (setq rest (nthcdr (1+ count) rest))))
+    (doubles--check-chdir options)
     (cons (nreverse options) rest)))
+
+(defun doubles--check-chdir (options)
+  "Fault where a --chdir of OPTIONS is to a folder they do not make."
+  (when-let* ((folder (cadr (assoc "--chdir" options))))
+    (unless (seq-some
+             (lambda (option)
+               (pcase option
+                 (`(,(or "--ro-bind" "--bind") ,_ ,inside)
+                  (string-prefix-p (file-name-as-directory inside)
+                                   (file-name-as-directory folder)))
+                 (`(,(or "--tmpfs" "--dir" "--proc" "--dev") ,made) (equal made folder))))
+             options)
+      (doubles--fault "doubles: bwrap cannot chdir to %s, which nothing binds" folder))))
 
 ; IO-96: What the separate Emacs that tries an Extension can see, Format and Each field: file
 (defun doubles--try-call (options program)
@@ -1087,8 +1101,11 @@ Fault where bwrap would refuse an option, or a path to bind."
   (when (eq (doubles--program-state process :status) 'run)
     (doubles--program-put process :status status)
     (doubles--program-put process :code code)
-    (when-let* ((timer (doubles--program-state process :timer)))
-      (cancel-timer timer))
+    (unless (doubles--program-state process :begun)
+      (setq doubles--fault
+            (or doubles--fault
+                (format "doubles: a program is stopped, its input never closed: %s"
+                        (process-name process)))))
     (save-match-data
       (funcall (process-sentinel process) process event))))
 
@@ -1097,6 +1114,11 @@ Fault where bwrap would refuse an option, or a path to bind."
                   (if (eql code 0)
                       "finished\n"
                     (format "exited abnormally with code %d\n" code))))
+
+(defun doubles--refuse-more (process step)
+  "Fault where PROCESS has steps after STEP, which none follows."
+  (when-let* ((more (doubles--program-state process :steps)))
+    (doubles--fault "doubles: a program has steps after %S: %S" step more)))
 
 ; Test doubles in Emacs Lisp, A program with a filter and a sentinel
 (defun doubles--step (process)
@@ -1111,13 +1133,11 @@ Fault where bwrap would refuse an option, or a path to bind."
       (doubles--program-put process :steps (cdr (doubles--program-state process :steps)))
       (pcase step
         ('nil (doubles--exit process 0))
-        ('hold nil)
-        ((pred numberp)
-         (doubles--program-put process :timer
-                               (run-at-time step nil #'doubles--step process)))
-        (`(exit ,code) (doubles--exit process code))
-        (`(signal ,number)
-         (doubles--ended process 'signal number (if (eql number 9) "killed\n" "terminated\n")))
+        ('hold (doubles--refuse-more process step))
+        ((pred numberp) (run-at-time step nil #'doubles--step process))
+        (`(exit ,code)
+         (doubles--refuse-more process step)
+         (doubles--exit process code))
         (_ (doubles--fault "doubles: a program has the step %S" step))))))
 
 (defun doubles--begin (process)
@@ -1132,9 +1152,11 @@ Fault where bwrap would refuse an option, or a path to bind."
              (funcall steps (list :input (doubles--program-state process :input)
                                   :text (doubles--program-state process :text)
                                   :options (doubles--program-state process :options)))
-           (error (doubles--fault "doubles: the row of a program failed: %s"
-                                  (error-message-string failure)))))))
-    (doubles--program-put process :timer (run-at-time 0 nil #'doubles--step process))))
+           (error (ignore-errors
+                    (doubles--fault "doubles: the row of a program failed: %s"
+                                    (error-message-string failure)))
+                  '((exit 1)))))))
+    (run-at-time 0 nil #'doubles--step process)))
 
 (defun doubles--call-with-programs (rows function)
   "Call FUNCTION, the programs the harness confines answered by ROWS."
@@ -1156,93 +1178,94 @@ Fault where bwrap would refuse an option, or a path to bind."
                     (unless (eq (doubles--program-state process :status) 'run)
                       (error "Process %s not running" (process-name process))))))
     (doubles--keep-folders)
-    (unwind-protect
-        (prog1
-            (condition-case failure
-                (cl-letf
-                    (((symbol-function 'make-process)
-                      (lambda (&rest arguments) (doubles--start start arguments)))
-                     ((symbol-function 'process-status)
-                      (lambda (process)
-                        (if (funcall ours process)
-                            (doubles--program-state process :status)
-                          (funcall status process))))
-                     ((symbol-function 'process-exit-status)
-                      (lambda (process)
-                        (if (funcall ours process)
-                            (doubles--program-state process :code)
-                          (funcall code process))))
-                     ((symbol-function 'process-send-string)
-                      (lambda (process text)
-                        (if (not (funcall ours process))
-                            (funcall send process text)
-                          (funcall running process)
-                          (doubles--program-put
-                           process :input
-                           (concat (doubles--program-state process :input) text)))))
-                     ((symbol-function 'process-send-eof)
-                      (lambda (&optional process)
-                        (if (not (funcall ours process))
-                            (funcall eof process)
-                          (funcall running process)
-                          (doubles--begin process)
-                          process)))
-                     ((symbol-function 'kill-process)
-                      (lambda (&optional process current-group)
-                        (if (not (funcall ours process))
-                            (funcall kill process current-group)
-                          (funcall running process)
-                          (run-at-time 0 nil #'doubles--ended process 'signal 9 "killed\n")
-                          process)))
-                     ((symbol-function 'delete-process)
-                      (lambda (&optional process)
-                        (when (funcall ours process)
-                          (doubles--ended process 'signal 9 "killed\n")
-                          (set-process-sentinel process #'ignore))
-                        (funcall delete process)))
-                     ((symbol-function 'executable-find)
-                      (lambda (program &rest arguments)
-                        (if (not (equal program "bwrap"))
-                            (apply find program arguments)
-                          (doubles--keep-folders)
-                          doubles--bwrap))))
-                  (let ((ended nil))
-                    (unwind-protect
-                        (prog1 (funcall function)
-                          (setq ended t))
-                      (dolist (process (reverse doubles--programs))
-                        (when (eq (doubles--program-state process :status) 'run)
-                          (when ended
-                            (setq doubles--fault
-                                  (or doubles--fault
-                                      (format "doubles: a program still runs as the block ends: %s"
-                                              (process-name process)))))
-                          (delete-process process))))))
-              (error (doubles--signal failure)))
-          (when doubles--fault
-            (error "%s" doubles--fault)))
-      (dolist (process doubles--programs)
-        (set-process-sentinel process #'ignore)
-        (funcall delete process)))))
+    (prog1
+        (condition-case failure
+            (cl-letf
+                (((symbol-function 'make-process)
+                  (lambda (&rest arguments) (doubles--start start arguments)))
+                 ((symbol-function 'process-status)
+                  (lambda (process)
+                    (if (funcall ours process)
+                        (doubles--program-state process :status)
+                      (funcall status process))))
+                 ((symbol-function 'process-exit-status)
+                  (lambda (process)
+                    (if (funcall ours process)
+                        (doubles--program-state process :code)
+                      (funcall code process))))
+                 ((symbol-function 'process-send-string)
+                  (lambda (process text)
+                    (if (not (funcall ours process))
+                        (funcall send process text)
+                      (funcall running process)
+                      (doubles--program-put
+                       process :input
+                       (concat (doubles--program-state process :input) text)))))
+                 ((symbol-function 'process-send-eof)
+                  (lambda (&optional process)
+                    (if (not (funcall ours process))
+                        (funcall eof process)
+                      (funcall running process)
+                      (doubles--begin process)
+                      process)))
+                 ((symbol-function 'kill-process)
+                  (lambda (&optional process current-group)
+                    (if (not (funcall ours process))
+                        (funcall kill process current-group)
+                      (funcall running process)
+                      (run-at-time 0 nil #'doubles--ended process 'signal 9 "killed\n")
+                      process)))
+                 ((symbol-function 'delete-process)
+                  (lambda (&optional process)
+                    (when (funcall ours process)
+                      (doubles--ended process 'signal 9 "killed\n")
+                      (set-process-sentinel process #'ignore))
+                    (funcall delete process)))
+                 ((symbol-function 'executable-find)
+                  (lambda (program &rest arguments)
+                    (if (not (equal program "bwrap"))
+                        (apply find program arguments)
+                      (doubles--keep-folders)
+                      doubles--bwrap))))
+              (let ((ended nil))
+                (unwind-protect
+                    (prog1 (funcall function)
+                      (setq ended t))
+                  (dolist (process (reverse doubles--programs))
+                    (when (and ended (eq (doubles--program-state process :status) 'run))
+                      (setq doubles--fault
+                            (or doubles--fault
+                                (format "doubles: a program still runs as the block ends%s: %s"
+                                        (if (doubles--program-state process :begun)
+                                            ""
+                                          ", its input never closed")
+                                        (process-name process)))))
+                    (delete-process process)))))
+          (error (doubles--signal failure)))
+      (when doubles--fault
+        (error "%s" doubles--fault)))))
 
 (defmacro doubles-with-programs (rows &rest body)
   "Run BODY on the double clock, where a program the harness confines is a double
 that answers by ROWS.  A row is (RUN . STEPS).  RUN is the whole text of a
 command, or (try NAME).  STEPS begin once the input is closed: a text is one
 read, a number is that many seconds that pass, and `hold' goes on until the
-program is stopped.  (exit CODE) or (signal NUMBER) ends it, and with neither it
-ends with 0.  STEPS may be a function that gives them, from a plist of the call's
-:input, :text, and :options.  Any other program is started for real."
+program is stopped.  (exit CODE) ends it, and with neither it ends with 0.
+STEPS may be a function that gives them, from a plist of the call's :input,
+:text, and :options.  Any other program is started for real."
   (declare (indent 1) (debug t))
   `(doubles-with-clock
      (doubles--call-with-programs ,rows (lambda () ,@body))))
 
 ; IO-96: What the separate Emacs that tries an Extension can see, the paragraph on the writer
-(cl-defun doubles-try-row (name &key error changed defined (provided (not error)))
+(cl-defun doubles-try-row (name &key text error changed defined (provided (not error)))
   "The row of a try of the Extension NAME that says ERROR, CHANGED, DEFINED, and
-PROVIDED, under the word the harness sent it."
+PROVIDED, under the word the harness sent it.  With TEXT, the try is of it."
   (cons (list 'try name)
         (lambda (call)
+          (when (and text (not (equal text (plist-get call :text))))
+            (doubles--fault "doubles: the try of %s is of %S, not of %S"
+                            name (plist-get call :text) text))
           (let ((word (car (split-string (plist-get call :input) "\n"))))
             (list (concat "\n" word "loading\n")
                   (concat "\n" word
