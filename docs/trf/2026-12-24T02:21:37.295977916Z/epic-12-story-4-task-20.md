@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: d22a1ac
 ---
 
 One acceptance test, in test/use-cases/have-a-model-write-an-extension-of-one-file.el: the user asks for a command, reads it, approves it, uses it, starts Emacs again, and uses it still. Everything is real but the model, which is a local server with two answers. It takes about 4 seconds. No file of the package changes.
