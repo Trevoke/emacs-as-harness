@@ -90,6 +90,8 @@ Source: local run on 2026-12-24, GNU Emacs 31.1, without tmux.
 - The same batch Emacs can be the provider that answers late, with =make-network-process= and =:server t=.
 - =term-exec= signalled "Setting current directory: No such file or directory" where =default-directory= began with =~= and =HOME= had been changed, so it is set to an absolute path.
 - =term-exec= asks for the selected window's size; =window-max-chars-per-line=, =window-text-height=, and =window-screen-lines= were bound to the size wanted around it.
+- Call =term-char-mode= once the program is started, as =M-x term= does. In line mode, which =term-exec= leaves, term takes what stands below the cursor for a line being typed, and loses part of the screen: of 17 runs of a trial on 2027-01-02, 5 failed, each at the first prompt, which Emacs had written and term had lost. It depends on where the output happens to be cut.
+- Set =locale-coding-system= to =utf-8= in the terminal's Buffer, or a character of more than one byte, as the harness's mark "●", shifts the columns of its line (the same trial).
 
 * A terminal Emacs through a pseudo-terminal
 Source: local runs on 2026-12-24, GNU Emacs 31.1, =emacs -Q -nw= started from Python's =pty.fork=, which answers no query of a terminal.
@@ -143,6 +145,8 @@ Source: local runs on 2027-01-01, GNU Emacs 31.1.
   ../e-unit.el/elk/elk integrations
 
 Each names all that it does not have, and then starts nothing. Each runs its files one after another in one Emacs, with a =HOME=, a =TMPDIR=, and a =GNUPGHOME= that are made for the run and deleted after it, and ends a run after 20 minutes. It fails where it ran another number of tests than its files have =deftest= forms. It fails, too, where it is interrupted and where no test ran. In a run of each on 2027-01-01, the 1 test of =elk acceptance= took 15 seconds with a real model, and the 13 of =elk integrations= 29 seconds.
+
+On 2027-01-02 =elk acceptance= ran 2 tests. The one added, =test/use-cases/have-a-model-write-an-extension-of-one-file.el=, drives the user's Emacs through =term=, with a local server for the model: it took 3.5 seconds alone, and 6.7 to 8.9 beside =elk test-4x=. It needs no endpoint and no model, which the task asks for all the same.
 
 The files of a folder are all that end in =.el= and begin with neither =.= nor =#=. The lock file of a changed Buffer of =a.el= is =.#a.el=, a link to nowhere that ends in =.el= too (a local run on 2027-01-01, GNU Emacs 31.1):
 
