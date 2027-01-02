@@ -292,6 +292,108 @@ Only the first of them that differs is shown, with STATE and its number."
                                     (acceptance-calls-on-git change 'merge)
                                     (acceptance-calls-on-the-double rows 'merge written))))
 
+; UC-116: Merge a Worktree's changes into the project, Main success scenario step 1
+; UI-182: The review of a Worktree's changes, its words, case 3, and "uncommitted changes included, against the files as they were when the Worktree was made"
+(deftest emacs-as-harness-review-shows-each-kind-of-change ()
+  :tags (acceptance)
+  (acceptance-call-with-worktree
+   '("changed.txt" "one\n" "deleted.txt" "gone\n" "old.txt" "moved\n" "staged.txt" "one\n"
+     "committed.txt" "one\n" "año ☃.txt" "one\n" ".gitignore" "*.local\n")
+   (lambda (git session-id _ tree)
+     (acceptance-write tree "changed.txt" "two\n")
+     (acceptance-write tree "new.txt" "new\n")
+     (delete-file (concat tree "deleted.txt"))
+     (rename-file (concat tree "old.txt") (concat tree "renamed.txt"))
+     (acceptance-write tree "staged.txt" "two\n")
+     (funcall git tree "add" "staged.txt")
+     (acceptance-write tree "committed.txt" "two\n")
+     (funcall git tree "commit" "-q" "-m" "Work" "--" "committed.txt")
+     (acceptance-write tree "año ☃.txt" "two\n")
+     (acceptance-write tree "paths.local" "p\n")
+     (save-window-excursion
+       (with-current-buffer (acceptance-review session-id)
+         (let* ((text (buffer-string))
+                (end (string-search "\n\n" text))
+                (head (split-string (substring text 0 end) "\n"))
+                (sections (mapcar (lambda (section) (split-string section "\n" t))
+                                  (cdr (split-string (substring text end)
+                                                     "^diff --git ")))))
+           ; UI-182: The review of a Worktree's changes, its words and case 3
+           ; No record says whether a renamed file counts as one file or as two
+           (assert-equal
+            '("N files changed for main — C-c C-c merge, C-c C-k comment"
+              "Left out, since Git ignores them: paths.local")
+            (cons (replace-regexp-in-string "\\`[78] " "N " (car head)) (cdr head))
+            "the lines over the diff")
+           ; UC-116: Merge a Worktree's changes into the project, Main success scenario step 1
+           ; No record says in what form a rename is shown: each of its names is there
+           (assert-equal
+            (sort (list "año ☃.txt" "changed.txt" "committed.txt" "deleted.txt" "new.txt"
+                        "old.txt" "renamed.txt" "staged.txt")
+                  #'string<)
+            (sort (delete-dups
+                   (seq-mapcat (lambda (section)
+                                 (and (string-match "\\`a/\\(.*\\) b/\\(.*\\)\\'" (car section))
+                                      (list (match-string 1 (car section))
+                                            (match-string 2 (car section)))))
+                               sections))
+                  #'string<)
+            "the diff names each changed file, and no other")
+           (assert-equal
+            '(("año ☃.txt" "-one" "+two")
+              ("changed.txt" "-one" "+two")
+              ("committed.txt" "-one" "+two")
+              ("deleted.txt" "-gone")
+              ("new.txt" "+new")
+              ("staged.txt" "-one" "+two"))
+            (mapcar
+             (lambda (name)
+               (cons name
+                     (seq-filter
+                      (lambda (line) (string-match-p "\\`[-+]" line))
+                      (seq-drop-while
+                       (lambda (line) (not (string-prefix-p "@@" line)))
+                       (seq-find (lambda (section)
+                                   (equal (car section) (format "a/%s b/%s" name name)))
+                                 sections)))))
+             '("año ☃.txt" "changed.txt" "committed.txt" "deleted.txt" "new.txt" "staged.txt"))
+            "the lines of each file that was not renamed")))))))
+
+; UC-116: Merge a Worktree's changes into the project, Main success scenario steps 1 to 3 and Success guarantee
+; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+; UI-182: The review of a Worktree's changes, case 6
+(deftest emacs-as-harness-merge-keeps-what-git-settings-rewrite ()
+  :tags (acceptance)
+  (acceptance-call-with-worktree
+   '(".gitattributes" "*.txt text eol=crlf\n*.up filter=up\n"
+     "a.txt" "one\r\n" "a.up" "one\n")
+   (lambda (git session-id root tree)
+     (acceptance-write tree "a.txt" "one\r\ntwo\r\n")
+     (acceptance-write tree "a.up" "two\n")
+     (save-window-excursion
+       ; UI-182: The review of a Worktree's changes, its words and case 6
+       (assert-equal
+        '("2 files changed for main — C-c C-c merge, C-c C-k comment"
+          "Not shown as they are, since Git filters them: a.up")
+        (with-current-buffer (acceptance-review session-id)
+          (split-string (car (split-string (buffer-string) "\n\n")) "\n"))
+        "the file a filter rewrites is named, and no other")
+       ; UI-120: The reply to a merge, its words
+       (assert-equal "Merged into main." (acceptance-merge session-id) "the merge is made"))
+     ; BR-80: A Project's Git filters run confined on a Worktree's files, Rule
+     ; No record says which line endings a merge leaves, so they are set aside
+     (assert-equal
+      '("TWO\n" "two\n" "one\ntwo\n" "one\ntwo\n")
+      (list (funcall git root "cat-file" "blob" "HEAD:a.up")
+            (acceptance-bytes (concat root "a.up"))
+            (string-replace "\r" "" (funcall git root "cat-file" "blob" "HEAD:a.txt"))
+            (string-replace "\r" "" (acceptance-bytes (concat root "a.txt"))))
+      "the commit has the filtered file cleaned, and the Project has it filtered back")
+     ; BR-17: User source state changes only by a change the user approved, Rule
+     (assert-equal "" (funcall git root "status" "--porcelain") "nothing else is changed"))
+   '(".git/config"
+     "[user]\n\tname = U\n\temail = u@u.invalid\n[filter \"up\"]\n\tclean = tr a-z A-Z\n\tsmudge = tr A-Z a-z\n")))
+
 (defun acceptance-timed-git (git)
   "GIT, each commit it makes a second after the one before"
   (let ((time (float-time)))

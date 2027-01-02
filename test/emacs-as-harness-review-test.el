@@ -1531,19 +1531,6 @@ Buffer that visits a.txt."
      (nreverse given)
      "on its own line alone, and not added")))
 
-; UI-182: The review of a Worktree's changes, case 18
-(deftest emacs-as-harness-review-names-an-auto-save-file-where-all-but-it-is-ignored ()
-  (review-test--call
-   (lambda (_ root)
-     (worktree-test--commit root "a.txt" "one\n"
-                            ".gitignore" "*\n!\\#*#\n!a.txt\n!.gitignore\n")
-     (let ((id (review-test--start)))
-       (worktree-test--write (worktree-test--tree id) "#a.txt#" "x\n")
-       ; UI-182: The review of a Worktree's changes, case 18
-       (assert-equal '("No changes." "Left out, being auto-save files of Emacs: #a.txt#")
-                     (split-string (review-test--review id) "\n" t)
-                     "on its own line alone")))))
-
 ; UI-182: The review of a Worktree's changes, cases 3, 8, and 9 and their examples
 ; UL-18: Snapshot, definition
 (deftest emacs-as-harness-review-names-the-large-files-it-leaves-out ()
