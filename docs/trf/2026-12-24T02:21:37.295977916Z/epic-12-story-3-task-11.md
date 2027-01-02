@@ -1,5 +1,5 @@
 ---
-carried-out: 7fb1d6c 121efa4 e06ca03
+carried-out: 7fb1d6c 121efa4 e06ca03 7d5f380
 ---
 
 The tests that try an Extension go from 43 seconds to about 6. test/doubles.el gets a double for the programs the harness confines; the second acceptance test, agreed to on 2026-12-31, holds what only the real ones show. This is the first part, whole. Commands come after it, and are named at the end.
