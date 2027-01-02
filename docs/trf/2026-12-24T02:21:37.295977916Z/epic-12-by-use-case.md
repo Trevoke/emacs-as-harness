@@ -101,3 +101,7 @@ Its double, measures, texts, and breaks hold.
 - The record keeper on those two, 2027-01-02: ignore the model's server, we do not control it; "be conservative in what you send out and be liberal in what you accept". So nobody looks for why they failed. Task 23 keeps to that: tests of what we send are exact; tests of what comes back show that we take what servers differ in, and none holds a server to one behaviour. Where the two fail again, they are made simpler or listed to go.
 - Settled by the foreman on 2027-01-02, by the rule of AGENTS.md: the two tests of named pipes stay in the everyday tests until task 27; that Emacs runs no filter as a file is visited goes to bubblewrap.el, with step 9 of the story; `elk acceptance` asks for an endpoint and a model as now, to be looked at again with task 31.
 - From the review of d22a1ac: that an Extension is tried in a separate Emacs (UC-112, Main success scenario, step 2) is held by separate-emacs.el, and not by the acceptance test, which would pass without it. What the acceptance tests of a user at a real Emacs share stands in test/real-systems.el.
+
+## Stopped on 2027-01-02
+
+Tasks 22 to 33 are not carried out. The record keeper did not ask for every old test to be rewritten. Task 21 and the mends of task 20, both under way, are the last. New tests follow AGENTS.md, "How we test"; an old test moves only where the part of the harness it covers is changed anyway.
