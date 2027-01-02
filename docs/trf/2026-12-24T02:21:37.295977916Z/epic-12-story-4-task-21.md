@@ -1,5 +1,5 @@
 ---
-carried-out: false
+carried-out: 6cfc423
 ---
 
 The tests of `run_command` go on the double for programs. What only the real bubblewrap shows goes to test/integrations/bubblewrap.el, and with it steps 4 and 9 of the story in test/use-cases/. The everyday tests get about 7 seconds shorter. No file of the package changes. The 14 tests of Git's filters are task 22.
